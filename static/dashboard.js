@@ -1159,9 +1159,9 @@ const BOT_LANG_KEY = "AiPlayerbot.BotTextLocale";
 const botLangShown = value => (value === "-1" ? "0" : String(value));
 // Small flags drawn here (no image pack): BotTextLocale values, and the alts' en / fr / es
 const BOT_FLAGS = {
-  "0": '<rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/>'
-    + '<path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/>'
-    + '<path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/>',
+  // English: the United States flag (user, 02/12 16:28), drawn here: 13 stripes, the canton with dots for the stars
+  "0": '<rect width="60" height="40" fill="#b22234"/><path d="M0 4.62H60M0 10.8H60M0 16.9H60M0 23.1H60M0 29.2H60M0 35.4H60" stroke="#fff" stroke-width="3.08"/>'
+    + '<rect width="24" height="21.54" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.4" cy="2.2" r="1"/><circle cx="7.2" cy="2.2" r="1"/><circle cx="12" cy="2.2" r="1"/><circle cx="16.8" cy="2.2" r="1"/><circle cx="21.6" cy="2.2" r="1"/><circle cx="4.8" cy="5.6" r="1"/><circle cx="9.6" cy="5.6" r="1"/><circle cx="14.4" cy="5.6" r="1"/><circle cx="19.2" cy="5.6" r="1"/><circle cx="2.4" cy="9" r="1"/><circle cx="7.2" cy="9" r="1"/><circle cx="12" cy="9" r="1"/><circle cx="16.8" cy="9" r="1"/><circle cx="21.6" cy="9" r="1"/><circle cx="4.8" cy="12.4" r="1"/><circle cx="9.6" cy="12.4" r="1"/><circle cx="14.4" cy="12.4" r="1"/><circle cx="19.2" cy="12.4" r="1"/><circle cx="2.4" cy="15.8" r="1"/><circle cx="7.2" cy="15.8" r="1"/><circle cx="12" cy="15.8" r="1"/><circle cx="16.8" cy="15.8" r="1"/><circle cx="21.6" cy="15.8" r="1"/><circle cx="4.8" cy="19.2" r="1"/><circle cx="9.6" cy="19.2" r="1"/><circle cx="14.4" cy="19.2" r="1"/><circle cx="19.2" cy="19.2" r="1"/></g>',
   "2": '<rect width="20" height="40" fill="#0055a4"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#ef4135"/>',
   "6": '<rect width="60" height="40" fill="#aa151b"/><rect y="10" width="60" height="20" fill="#f1bf00"/>',
 };
