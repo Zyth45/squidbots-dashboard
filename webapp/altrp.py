@@ -12,6 +12,11 @@ from webapp.armory import sql_value
 from webapp.legends import _line, warnings
 
 TABLE = "playerbots_coa_mind_alt_rp"
+# CoA Bots 3.4.2 (CoA IA MIND, contrat-langue-342.md): playerbots_coa_mind_lang (player, bot) PK | lang VARCHAR(5) |
+# updated_at. The row (0, alt's guid) is the alt's flag, the only one the page writes; (player, bot) and (player, 0) are
+# orders given in game, shown read only. The server reads en and fr only; no row: the alt follows its player.
+LANG_TABLE = "playerbots_coa_mind_lang"
+LANGS = ("en", "fr")
 MOODS = ("grumpy", "kind", "joker", "shy", "proud", "curious", "stoic", "cheerful")
 TEXT_MAX = 200
 LISTED_MAX = 200
@@ -51,9 +56,29 @@ class AltRp:
             "ORDER BY a.username, c.name LIMIT {n}".format(c=self.db["characters"], a=self.db["auth"], bots=sql_value(self.bots),
                                                          w=where, n=LISTED_MAX))
 
+    def _langs(self):
+        """({alt guid: flag}, {bot guid: [order given in game]}), or (None, None) before 3.4.2 (no table, ERROR 1146)."""
+        try:
+            found = self.query("SELECT player, bot, lang FROM %s.%s" % (self.db.get("playerbots") or "acore_playerbots", LANG_TABLE))
+        except Exception as error:  # noqa: BLE001
+            if "1146" not in (str(error).splitlines() or [""])[0]:
+                raise
+            return None, None
+        flags, orders = {}, {}
+        for player, bot, lang in found:
+            if str(bot) == "0":
+                continue            # an order to every bot of a player: not an alt's own
+            if str(player) == "0":
+                flags[int(bot)] = lang
+            else:
+                orders.setdefault(int(bot), []).append(lang)
+        return flags, orders
+
     def payload(self):
         out = {"rows": [], "missing": False, "moods": list(MOODS), "limit": TEXT_MAX}
         alts = self._alts()
+        flags, orders = self._langs()
+        out["langs"] = list(LANGS) if flags is not None else None    # None: a server before 3.4.2, no flag shown
         try:
             rp = {r[0]: r for r in self.query("SELECT guid, mood, text, state, updated_at FROM %s" % self.table)}
         except Exception as error:  # noqa: BLE001  CoA Bots before 3.5 (or AltPersonality 0): no table (ERROR 1146)
@@ -70,12 +95,16 @@ class AltRp:
                                 "account": username, "mood": mood if mood in MOODS else "", "text": text if text != "NULL" else "",
                                 "state": state if state in ("auto", "edited", "off") else "none", "at": int(at or 0),
                                 "warnings": warnings(text if text != "NULL" else "")})
+            if flags is not None:
+                out["rows"][-1]["lang"] = flags.get(int(guid), "auto")
+                out["rows"][-1]["orders"] = sorted(set(orders.get(int(guid), [])))
         return out
 
     def change(self, action, body):
-        """edit (mood, text) / auto (drawn again by the server) / off (no personality). (payload, errors)."""
+        """edit (mood, text) / auto (drawn again by the server) / off (no personality) / lang (the alt's flag: en, fr,
+        or auto, which deletes it). (payload, errors)."""
         body = body if isinstance(body, dict) else {}
-        if action not in ("edit", "auto", "off"):
+        if action not in ("edit", "auto", "off", "lang"):
             return None, {"action": "unknown action"}
         try:
             guid = int(body.get("guid"))
@@ -85,6 +114,17 @@ class AltRp:
         if not found:
             return None, {"guid": "No such character."}
         account = int(found[0][1])
+        if action == "lang":
+            lang = str(body.get("lang") or "")
+            if lang not in LANGS + ("auto",):
+                return None, {"lang": "Unknown language."}
+            table = "%s.%s" % (self.db.get("playerbots") or "acore_playerbots", LANG_TABLE)
+            if lang == "auto":
+                self.query("DELETE FROM %s WHERE player = 0 AND bot = %d" % (table, guid))
+            else:
+                self.query("INSERT INTO %s (player, bot, lang, updated_at) VALUES (0, %d, %s, UNIX_TIMESTAMP()) "
+                           "ON DUPLICATE KEY UPDATE lang = VALUES(lang), updated_at = UNIX_TIMESTAMP()" % (table, guid, sql_value(lang)))
+            return self.payload(), None
         if action == "edit":
             mood, text, errors = clean(body)
             if errors:

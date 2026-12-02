@@ -25,6 +25,11 @@ TEST_TIMEOUT = 4.0          # the "Test" button: Ollama on the same network answ
 KEYS = [
     ("AiPlayerbot.CoaMind.Enable", "bool", "0", None, None, "CoA Mind on",
      "Bots answer the players who talk to them with your language model. Off: they keep their usual lines."),
+    # CoA Bots 3.4.2 (contrat-langue-342.md): no new key, the launcher's "Bots' language". IA MIND+ speaks it last, after
+    # the orders and the line's own language: 2 French, 0 English, any other value the player's game client.
+    ("AiPlayerbot.BotTextLocale", "choice", "-1", None, None, "Bots' default language",
+     "The language bots speak to you when nothing else decides it (an order given in game, the language of your line). "
+     "IA MIND+ speaks English and French; the other choices follow your game client. Their usual lines follow it too."),
     ("AiPlayerbot.CoaMind.Url", "url", "http://127.0.0.1:11434", None, None, "Ollama address",
      "Where your Ollama listens, http only (the module does not speak https). The default is this machine."),
     ("AiPlayerbot.CoaMind.Model", "model", "gemma3n:e4b", None, None, "Model",
@@ -72,6 +77,9 @@ KEYS = [
      "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
 ]
 BY_KEY = {row[0]: row for row in KEYS}
+# The "choice" keys: (value the .conf holds, label), the launcher's list (botconfig.py CHOICE_LABELS)
+CHOICES = {"AiPlayerbot.BotTextLocale": [("-1", "Auto (your game client)"), ("0", "English"), ("2", "Français"),
+                                         ("3", "Deutsch"), ("6", "Español"), ("8", "Русский")]}
 # (Min, Max, the one the module moves) pairs: Min never above Max. RaidReplies: Min goes down to Max (CoaLiveConfig.cpp);
 # AltChatter: Max goes up to Min (CoA IA MIND, 01/12).
 MIN_MAX = [("AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax", "min"),
@@ -140,6 +148,8 @@ def read_settings(conf_dir):
         match = _line(key).search(text) if text is not None else None
         out.append({"key": key, "kind": kind, "default": default, "min": low, "max": high, "label": label,
                     "help": help_text, "value": _unquote(match.group(2)) if match else default, "present": bool(match)})
+        if kind == "choice":
+            out[-1]["choices"] = [list(c) for c in CHOICES[key]]
     return {"file": text is not None, "settings": out}
 
 
@@ -154,6 +164,8 @@ def checked(key, value):
         return None, "one line, without quotes"
     if kind == "bool":
         return (text, None) if text in ("0", "1") else (None, "expected 0 or 1")
+    if kind == "choice":
+        return (text, None) if text in [c[0] for c in CHOICES[key]] else (None, "not one of the choices")
     if kind == "url":
         url, problem = clean_url(text)
         return ('"%s"' % url, None) if url else (None, problem)

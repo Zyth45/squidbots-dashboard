@@ -1805,12 +1805,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ValueError as error:
             self._json({"error": str(error)}, 400)
             return
+        # {"config": true}: the bots' default language (AiPlayerbot.BotTextLocale) changed, read by ".reload config"
+        lines = [".reload config", line] if action == "reload" and body.get("config") is True else [line]
+        answers = []
         try:
-            answer = ra.command(ROOT, MONITOR._ra_port(ctx.realm), line, timeout=8)
+            for one in lines:
+                answers.append((ra.command(ROOT, MONITOR._ra_port(ctx.realm), one, timeout=8) or "").strip())
         except ra.RaError as error:
             self._json({"error": str(error)}, 502)
             return
-        self._json({"line": line, "answer": (answer or "").strip()[:500]})
+        self._json({"line": " ; ".join(lines), "answer": " ".join(a for a in answers if a)[:500]})
 
     def _body(self):
         length = int(self.headers.get("Content-Length") or 0)

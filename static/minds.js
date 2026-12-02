@@ -87,7 +87,39 @@ const MINDS_LABELS_FR = {
   "AiPlayerbot.CoaMind.Guild": "Les bots de ma guilde me répondent en /g", "AiPlayerbot.CoaMind.IncludeAlts": "Mes alts parlent avec IA MIND+", "AiPlayerbot.CoaMind.AltPersonality": "Mes alts ont une personnalité",
   "AiPlayerbot.CoaMind.RaidRepliesMax": "Bots qui répondent à une ligne à tout le raid, au plus",
   "AiPlayerbot.CoaMind.RaidRepliesMin": "Bots qui répondent à une ligne à tout le raid, à coup sûr",
+  "AiPlayerbot.BotTextLocale": "Langue par défaut des bots",
 };
+// The help texts in French (webapp/minds.py KEYS has them in English)
+const MINDS_HELP_FR = {
+  "AiPlayerbot.CoaMind.Enable": "Les bots répondent aux joueurs qui leur parlent avec ton modèle de langage. Désactivé : ils gardent leurs phrases habituelles.",
+  "AiPlayerbot.BotTextLocale": "La langue que les bots te parlent quand rien d’autre ne la décide (un ordre donné en jeu, la langue de ta ligne). "
+    + "IA MIND+ parle anglais et français ; les autres choix suivent ton client de jeu. Leurs phrases habituelles la suivent aussi.",
+  "AiPlayerbot.CoaMind.Url": "Où écoute ton Ollama, en http seulement (le module ne parle pas https). Par défaut, cette machine.",
+  "AiPlayerbot.CoaMind.Model": "Un des modèles de ton Ollama (Tester les liste) ; « nom » trouve « nom:latest ». Vide : rien n’est appelé.",
+  "AiPlayerbot.CoaMind.KeepAliveMinutes": "Le modèle reste en mémoire vidéo ce temps-là après la dernière ligne, puis Ollama rend la carte au jeu. "
+    + "La première ligne d’après le recharge, et une phrase habituelle répond à celle-là.",
+  "AiPlayerbot.CoaMind.TimeoutMs": "Au-delà, le bot répond avec une de ses phrases habituelles.",
+  "AiPlayerbot.CoaMind.Workers": "Plus de réponses à la fois demandent une machine plus forte pour Ollama.",
+  "AiPlayerbot.CoaMind.QueueMax": "Une question au-delà reçoit une phrase habituelle.",
+  "AiPlayerbot.CoaMind.MaxTurns": "La part de la conversation en cours donnée au modèle.",
+  "AiPlayerbot.CoaMind.MemoryDays": "Ce qu’un bot sait d’un joueur est oublié après ce nombre de jours sans se croiser.",
+  "AiPlayerbot.CoaMind.Temperature": "Basse : des réponses posées. Haute : plus variées.",
+  "AiPlayerbot.CoaMind.NumCtx": "Plus de contexte demande plus de mémoire sur la machine d’Ollama.",
+  "AiPlayerbot.CoaMind.LogConversations": "Les mots des joueurs et les réponses des bots, sur cette page privée seulement. Désactivé par défaut.",
+  "AiPlayerbot.CoaMind.Guild": "Les bots de ta guilde répondent à ton canal de guilde ; ils connaissent ton rang.",
+  "AiPlayerbot.CoaMind.IncludeAlts": "Tes propres alts de ton groupe parlent avec IA MIND+ comme les bots du royaume (0 : ordres seulement, comme avant).",
+  "AiPlayerbot.CoaMind.AltPersonality": "Tes alts ont un côté RP : une humeur, et tes propres mots pour eux (200 caractères), réglés ici.",
+  "AiPlayerbot.CoaMind.RaidRepliesMax": "Le plus de bots qui répondent à une ligne de raid ou de champ de bataille à tout le monde (1 : un bot, comme avant).",
+  "AiPlayerbot.CoaMind.RaidRepliesMin": "Les bots qui répondent à coup sûr à une ligne de raid à tout le monde, dès 10 membres (dans la limite du maximum).",
+  "AiPlayerbot.CoaMind.AltChatter": "En groupe (pas en raid) avec tes alts, de temps en temps UN alt dit une courte phrase à lui en groupe, "
+    + "selon son caractère, dans ta langue : la zone, son niveau, ce que fait le groupe. Jamais en combat, jamais dans la minute de ta propre ligne, "
+    + "jamais deux fois de suite le même alt ; modèle froid ou occupé : le tour passe (pas de phrase habituelle). "
+    + "Demande IncludeAlts = 1 et AltPersonality = 1.",
+  "AiPlayerbot.CoaMind.AltChatterMinMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
+  "AiPlayerbot.CoaMind.AltChatterMaxMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
+};
+const MINDS_CHOICES_FR = { "-1": "Auto (ton client de jeu)" };
+let MINDS_RELOAD_CONFIG = false;   // the bots' default language was saved: "Apply now" sends .reload config too
 let MINDS = null, MINDS_MODELS = null, MINDS_TEST = null, MINDS_NOTE = null, MINDS_PLAYER = "", MINDS_OFFSET = 0, mindsTimer = null;
 
 function mindsWords() { return MINDS_WORDS[lang] || MINDS_WORDS.en; }
@@ -109,9 +141,13 @@ function mindsSetting(key) { return ((MINDS && MINDS.settings) || []).find(s => 
 
 function mindsField(s, w) {
   const label = esc((lang === "fr" && MINDS_LABELS_FR[s.key]) || s.label);
-  const help = s.help ? '<span class="meta">' + esc(s.help) + "</span>" : "";
+  const helpText = (lang === "fr" && MINDS_HELP_FR[s.key]) || s.help;
+  const help = helpText ? '<span class="meta">' + esc(helpText) + "</span>" : "";
   let input;
-  if (s.kind === "bool") {
+  if (s.kind === "choice") {
+    input = '<select data-mind="' + esc(s.key) + '">' + (s.choices || []).map(c => '<option value="' + esc(c[0]) + '"'
+      + (c[0] === s.value ? " selected" : "") + ">" + esc((lang === "fr" && MINDS_CHOICES_FR[c[0]]) || c[1]) + "</option>").join("") + "</select>";
+  } else if (s.kind === "bool") {
     input = '<select data-mind="' + esc(s.key) + '"><option value="1"' + (s.value === "1" ? " selected" : "") + ">" + esc(w.on)
       + '</option><option value="0"' + (s.value !== "1" ? " selected" : "") + ">" + esc(w.off) + "</option></select>";
   } else {
@@ -279,6 +315,7 @@ document.addEventListener("click", async event => {
     target.disabled = true;
     mindsNote(w.saving);
     const result = await mindsPost("settings", { changes });
+    if (!result.errors && !result.error && "AiPlayerbot.BotTextLocale" in changes) MINDS_RELOAD_CONFIG = true;
     await loadMinds();
     mindsNote(result.errors ? Object.entries(result.errors).map(([k, v]) => k.replace("AiPlayerbot.CoaMind.", "") + ": " + v).join(" · ")
       : result.error || (MINDS.launcher ? w.savedRealm : w.saved));
@@ -291,7 +328,8 @@ document.addEventListener("click", async event => {
     for (const node of document.querySelectorAll("[data-mind-tier]")) node.classList.toggle("active", node.dataset.mindTier === model);
   } else if (target.id === "mindReload") {
     target.disabled = true;
-    const result = await mindsPost("reload");
+    const result = await mindsPost("reload", MINDS_RELOAD_CONFIG ? { config: true } : {});
+    if (!result.error) MINDS_RELOAD_CONFIG = false;
     mindsNote(result.error || result.answer || w.applied);
     target.disabled = false;
   } else if (target.dataset.mindForget) {

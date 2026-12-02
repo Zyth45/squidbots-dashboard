@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.2 (for CoA Bots 3.4.2, not released)
+
+- **Bots' default language (Minds page)**: the language the bots speak to you when nothing else decides it (an order given in game, the language of your line): Auto (your game client), English, Français, and the launcher's other choices. IA MIND+ speaks English and French; "Apply now" also sends .reload config.
+- **A language flag for each alt**: next to its mood, Auto (it follows you), English or Français (Español shown, coming later). An order given in game ("speak english") is shown under it, read only. Hidden on a server before CoA Bots 3.4.2.
+- **Minds page in French**: the settings' help texts are now in French too.
+
 ## 3.4.1 (for CoA Bots 3.4.1)
 
 - **IA Legends (new, from the Minds page)**: the legends the CoA Mind bots know and praise when a player names one. See the list (name, aliases, story, and whether each is shipped, edited, deleted or yours), add, edit, delete, and restore the shipped text. An update only adds the new legends: what you edit or delete stays as you left it, and a deleted legend stays listed, marked deleted. Names are kept to 24 characters, stories to 300, on one line; the bots read the list again within a minute.

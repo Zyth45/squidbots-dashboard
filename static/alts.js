@@ -1,6 +1,6 @@
 /* Alts' personality (CoA Bots 3.5, IA MIND+): a mood and a few words of role play for each of the player's own
  * characters when they play as his bots (AiPlayerbot.CoaMind.IncludeAlts). A card of the Minds page.
- * Server side: webapp/altrp.py, GET /api/alts and POST /api/alts/{edit,auto,off}. Private page (never in the public copy).
+ * Server side: webapp/altrp.py, GET /api/alts and POST /api/alts/{edit,auto,off,lang}. Private page (never in the public copy).
  * Everything here is player text that ends up in a prompt: always esc(), never innerHTML of a raw value. */
 const ALTS_WORDS = {
   en: {
@@ -27,6 +27,8 @@ const ALTS_WORDS = {
       stoic: "Calm whatever happens: short sentences, never a sign of panic.",
       cheerful: "Always in a good mood: finds the bright side of every wipe.",
     },
+    lang: "Language", langs: { auto: "auto (yours)", en: "English", fr: "Français", es: "Español (soon)" },
+    langHelp: "The language this alt speaks to anyone. Auto: it follows you.", ordered: l => "order given in game: " + l,
     errors: {},
     warn: { bot: "the word “bot” is refused in game: these words would be ignored, the mood alone stays",
             sentence: "a sentence over 110 characters is refused in game: cut it in two" },
@@ -55,7 +57,9 @@ const ALTS_WORDS = {
       stoic: "Calme en toute circonstance : phrases courtes, jamais de panique.",
       cheerful: "Toujours de bonne humeur : voit le bon côté de chaque échec.",
     },
-    errors: { "At most 200 characters.": "200 caractères au plus.", "Unknown mood.": "humeur inconnue.",
+    lang: "Langue", langs: { auto: "auto (la tienne)", en: "English", fr: "Français", es: "Español (bientôt)" },
+    langHelp: "La langue que cet alt parle à tout le monde. Auto : il suit la tienne.", ordered: l => "ordre donné en jeu : " + l,
+    errors: { "Unknown language.": "langue inconnue.", "At most 200 characters.": "200 caractères au plus.", "Unknown mood.": "humeur inconnue.",
               "Pick a mood or write a few words.": "choisis une humeur ou écris quelques mots.", "No such character.": "personnage introuvable." },
     warn: { bot: "le mot « bot » est refusé en jeu : ces mots seraient ignorés, l’humeur seule resterait",
             sentence: "une phrase de plus de 110 caractères est refusée en jeu : coupe-la en deux" },
@@ -74,9 +78,14 @@ function altRow(w, r, many) {
   const templates = ALTS.moods.map(m => '<button class="btn small" type="button" data-alt-template="' + esc(m) + '" data-alt="' + g + '" title="'
     + esc(w.templates[m] || "") + '">' + esc(w.moods[m] || m) + "</button>").join("");
   const warn = typeof filterWarnings === "function" ? warningsText(w.warn, filterWarnings(r.text)) : "";
+  // the alt's flag (CoA Bots 3.4.2): only when the server has the language table (ALTS.langs); Español is shown, not offered yet
+  const flag = !ALTS.langs ? "" : '<td><select data-alt-lang="' + g + '" title="' + esc(w.langHelp) + '">'
+    + ["auto", ...ALTS.langs, "es"].map(l => '<option value="' + esc(l) + '"' + (l === r.lang ? " selected" : "")
+      + (l === "auto" || ALTS.langs.includes(l) ? "" : " disabled") + ">" + esc(w.langs[l] || l) + "</option>").join("") + "</select>"
+    + ((r.orders || []).length ? '<br><span class="meta">' + esc(w.ordered(r.orders.join(", "))) + "</span>" : "") + "</td>";
   return '<tr data-alt-row="' + g + '"><td><b>' + esc(r.name) + '</b><br><span class="meta">' + esc(w.level(r.level))
     + (many ? " · " + esc(r.account) : "") + '</span></td><td><span class="legend-state alt-state-' + esc(r.state) + '">' + esc(w.states[r.state] || r.state)
-    + '</span></td><td><select data-alt-mood="' + g + '">' + moods + "</select></td>"
+    + '</span></td><td><select data-alt-mood="' + g + '">' + moods + "</select></td>" + flag
     + '<td class="alt-text"><textarea data-alt-text="' + g + '" rows="2" maxlength="' + lim + '">' + esc(r.text) + "</textarea>"
     + '<span class="meta"><span data-alt-left="' + g + '">' + esc(w.left(lim - r.text.length)) + "</span></span> "
     + '<span class="warn" data-alt-warn="' + g + '">' + esc(warn) + "</span>"
@@ -96,7 +105,7 @@ function renderAlts() {
   const many = new Set(ALTS.rows.map(r => r.account)).size > 1;
   host.innerHTML = head + (include.key && include.value !== "1" ? '<p class="warn">' + esc(w.noAlts) + "</p>" : "")
     + (ALTS.rows.length ? '<table class="legends alts"><thead><tr><th>' + esc(w.character) + "</th><th>" + esc(w.state) + "</th><th>" + esc(w.mood)
-      + "</th><th>" + esc(w.words) + "</th><th></th></tr></thead><tbody>" + ALTS.rows.map(r => altRow(w, r, many)).join("") + "</tbody></table>"
+      + (ALTS.langs ? "</th><th>" + esc(w.lang) : "") + "</th><th>" + esc(w.words) + "</th><th></th></tr></thead><tbody>" + ALTS.rows.map(r => altRow(w, r, many)).join("") + "</tbody></table>"
       : '<p class="empty">' + esc(w.empty) + "</p>")
     + '<p class="meta" id="altNote">' + esc(ALTS_NOTE) + "</p></section>";
 }
@@ -136,6 +145,12 @@ document.addEventListener("click", event => {
     t.disabled = true;
     altsChange(t.dataset.altAuto ? "auto" : "off", { guid: Number(guid) });
   }
+});
+document.addEventListener("change", event => {
+  const guid = event.target.dataset && event.target.dataset.altLang;
+  if (!guid || PAGE !== "minds") return;
+  event.target.disabled = true;
+  altsChange("lang", { guid: Number(guid), lang: event.target.value });
 });
 document.addEventListener("input", event => {
   const guid = event.target.dataset && event.target.dataset.altText;

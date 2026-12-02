@@ -55,7 +55,11 @@ class SettingsTest(unittest.TestCase):
         for key, value in (("AiPlayerbot.CoaMind.Enable", "2"), ("AiPlayerbot.CoaMind.Url", "https://h"),
                            ("AiPlayerbot.CoaMind.Model", 'a"b'), ("AiPlayerbot.CoaMind.Workers", "x"), ("Other.Key", "1")):
             self.assertIsNone(minds.checked(key, value)[0], key)
-        self.assertEqual(len(minds.KEYS), 22)
+        self.assertEqual(len(minds.KEYS), 23)
+        self.assertEqual(minds.checked("AiPlayerbot.BotTextLocale", "2"), ("2", None))       # the launcher's choices
+        self.assertEqual(minds.checked("AiPlayerbot.BotTextLocale", "-1"), ("-1", None))
+        self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", "4")[0])
+        self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", '"2"')[0])
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
 
@@ -65,7 +69,7 @@ class SettingsTest(unittest.TestCase):
         with open(path, "w", newline="") as handle:
             handle.write("AiPlayerbot.Enabled = 1\r\nAiPlayerbot.CoaMind.Enable = 0\r\n")
         self.assertEqual(minds.read_settings(folder)["settings"][0]["present"], True)
-        self.assertEqual(minds.read_settings(folder)["settings"][1]["value"], "http://127.0.0.1:11434")    # the default
+        self.assertEqual(minds.read_settings(folder)["settings"][2]["value"], "http://127.0.0.1:11434")    # the default
         written, backup, errors = minds.write_settings(folder, {"AiPlayerbot.CoaMind.Enable": "1",
                                                                 "AiPlayerbot.CoaMind.Url": "http://198.51.100.2:11434"},
                                                        os.path.join(folder, "backups"))
