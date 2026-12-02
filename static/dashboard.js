@@ -70,7 +70,7 @@ const WORDS = {
       cimetieres_pris: "Graveyards taken", cimetieres_defendus: "Graveyards defended", mines: "Mines taken" },
     botLangTitle: "Language of the bots' chat",
     botLangHelp: "What bots say on their own (channels, say, whispers) comes from the server's translated lines: pick the language here. No AI involved.",
-    botLangApply: "Apply", botLangMissing: "playerbots.conf was not found, so the language cannot be set from here.",
+    botLangApply: "Apply", botLangUnchanged: "Unchanged.", botLangMissing: "playerbots.conf was not found, so the language cannot be set from here.",
     botLangRunning: "Read when the game server starts: apply, then restart it.",
     botLangStopped: "The game server is stopped: the language applies when it starts.",
     botLangSavedRunning: "Saved in playerbots.conf (backed up first). Restart the game server to hear it.",
@@ -197,7 +197,7 @@ const WORDS = {
       cimetieres_pris: "Cimetières pris", cimetieres_defendus: "Cimetières défendus", mines: "Mines prises" },
     botLangTitle: "Langue du chat des bots",
     botLangHelp: "Ce que les bots disent d'eux-mêmes (canaux, dire, chuchotements) vient des répliques traduites du serveur : choisissez la langue ici. Sans IA.",
-    botLangApply: "Appliquer", botLangMissing: "playerbots.conf est introuvable, la langue ne peut pas être réglée d'ici.",
+    botLangApply: "Appliquer", botLangUnchanged: "Inchangé.", botLangMissing: "playerbots.conf est introuvable, la langue ne peut pas être réglée d'ici.",
     botLangRunning: "Lu au démarrage du serveur de jeu : appliquez, puis redémarrez-le.",
     botLangStopped: "Le serveur de jeu est arrêté : la langue s'appliquera à son démarrage.",
     botLangSavedRunning: "Enregistré dans playerbots.conf (sauvegardé avant). Redémarrez le serveur de jeu pour l'entendre.",
@@ -1162,14 +1162,17 @@ async function renderBotLang() {
   try { config = await (await fetch("/api/config", { cache: "no-store" })).json(); } catch (error) { return; }
   const row = (config.settings || []).find(s => s.key === BOT_LANG_KEY);
   if (!row) { host.innerHTML = '<p class="empty">' + esc(W.botLangMissing) + "</p>"; return; }
+  // a value set elsewhere (not one of the launcher's 4) stays shown and chosen; Apply leaves it as it is
+  const choices = row.choices.includes(row.value) ? row.choices : row.choices.concat([row.value]);
   host.innerHTML = '<p class="set-help">' + esc(W.botLangHelp) + '</p><div class="search-row">'
-    + '<select id="botLangSelect">' + row.choices.map(c => '<option value="' + esc(c) + '"' + (c === row.value ? " selected" : "")
+    + '<select id="botLangSelect">' + choices.map(c => '<option value="' + esc(c) + '"' + (c === row.value ? " selected" : "")
       + ">" + esc((row.labels || {})[c] || c) + "</option>").join("") + "</select>"
     + '<button class="btn primary" type="button" id="botLangApply">' + esc(W.botLangApply) + "</button></div>"
     + '<p class="meta" id="botLangNote">' + esc(config.serverRunning ? W.botLangRunning : W.botLangStopped) + "</p>";
   document.getElementById("botLangApply").addEventListener("click", async () => {
     const value = document.getElementById("botLangSelect").value;
     const note = document.getElementById("botLangNote");
+    if (value === row.value) { note.textContent = W.botLangUnchanged; return; }
     let answer;
     try {
       answer = await (await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" },

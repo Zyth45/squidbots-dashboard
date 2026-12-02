@@ -118,7 +118,7 @@ const MINDS_HELP_FR = {
   "AiPlayerbot.CoaMind.AltChatterMinMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
   "AiPlayerbot.CoaMind.AltChatterMaxMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
 };
-const MINDS_CHOICES_FR = { "-1": "Auto (ton client de jeu)" };
+const MINDS_CHOICES_FR = { "-1": "Langue du jeu de chaque joueur" };
 let MINDS_RELOAD_CONFIG = false;   // the bots' default language was saved: "Apply now" sends .reload config too
 let MINDS = null, MINDS_MODELS = null, MINDS_TEST = null, MINDS_NOTE = null, MINDS_PLAYER = "", MINDS_OFFSET = 0, mindsTimer = null;
 
@@ -145,7 +145,9 @@ function mindsField(s, w) {
   const help = helpText ? '<span class="meta">' + esc(helpText) + "</span>" : "";
   let input;
   if (s.kind === "choice") {
-    input = '<select data-mind="' + esc(s.key) + '">' + (s.choices || []).map(c => '<option value="' + esc(c[0]) + '"'
+    // a value set elsewhere stays shown and chosen: Save writes only what changed, so it is kept as it is
+    const choices = (s.choices || []).concat((s.choices || []).some(c => c[0] === s.value) ? [] : [[s.value, s.value]]);
+    input = '<select data-mind="' + esc(s.key) + '">' + choices.map(c => '<option value="' + esc(c[0]) + '"'
       + (c[0] === s.value ? " selected" : "") + ">" + esc((lang === "fr" && MINDS_CHOICES_FR[c[0]]) || c[1]) + "</option>").join("") + "</select>";
   } else if (s.kind === "bool") {
     input = '<select data-mind="' + esc(s.key) + '"><option value="1"' + (s.value === "1" ? " selected" : "") + ">" + esc(w.on)

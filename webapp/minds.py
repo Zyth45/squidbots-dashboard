@@ -77,9 +77,10 @@ KEYS = [
      "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
 ]
 BY_KEY = {row[0]: row for row in KEYS}
-# The "choice" keys: (value the .conf holds, label), the launcher's list (botconfig.py CHOICE_LABELS)
-CHOICES = {"AiPlayerbot.BotTextLocale": [("-1", "Auto (your game client)"), ("0", "English"), ("2", "Français"),
-                                         ("3", "Deutsch"), ("6", "Español"), ("8", "Русский")]}
+# The "choice" keys: (value the .conf holds, label), the launcher's 4 (launcher-055, "Langue des bots"). A value set
+# elsewhere (3 deDE, 8 ruRU...) is shown as it is and left untouched: the page only writes what the player changed.
+CHOICES = {"AiPlayerbot.BotTextLocale": [("-1", "Each player's game language"), ("0", "English"), ("2", "Français"),
+                                         ("6", "Español")]}
 # (Min, Max, the one the module moves) pairs: Min never above Max. RaidReplies: Min goes down to Max (CoaLiveConfig.cpp);
 # AltChatter: Max goes up to Min (CoA IA MIND, 01/12).
 MIN_MAX = [("AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax", "min"),

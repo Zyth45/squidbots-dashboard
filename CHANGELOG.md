@@ -2,7 +2,7 @@
 
 ## 3.4.2 (for CoA Bots 3.4.2, not released)
 
-- **Bots' default language (Minds page)**: the language the bots speak to you when nothing else decides it (an order given in game, the language of your line): Auto (your game client), English, Français, and the launcher's other choices. IA MIND+ speaks English and French; "Apply now" also sends .reload config.
+- **Bots' default language (Minds page)**: the language the bots speak to you when nothing else decides it (an order given in game, the language of your line): the launcher's 4 choices: each player's game language, English, Français, Español (a value set elsewhere is shown and kept). IA MIND+ speaks English and French; "Apply now" also sends .reload config.
 - **A language flag for each alt**: next to its mood, Auto (it follows you), English or Français (Español shown, coming later). An order given in game ("speak english") is shown under it, read only. Hidden on a server before CoA Bots 3.4.2.
 - **Minds page in French**: the settings' help texts are now in French too.
 

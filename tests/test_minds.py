@@ -60,8 +60,20 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(minds.checked("AiPlayerbot.BotTextLocale", "-1"), ("-1", None))
         self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", "4")[0])
         self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", '"2"')[0])
+        self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", "3")[0])         # offered by neither page
+        self.assertEqual([c[0] for c in minds.CHOICES["AiPlayerbot.BotTextLocale"]], ["-1", "0", "2", "6"])  # launcher-055
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
+
+    def test_locale_set_elsewhere_is_kept(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, minds.PLAYERBOTS)
+            open(path, "w", encoding="utf-8").write("AiPlayerbot.BotTextLocale = 3" + chr(10) + "AiPlayerbot.CoaMind.Workers = 1" + chr(10))
+            got = {r["key"]: r for r in minds.read_settings(folder)["settings"]}
+            self.assertEqual(got["AiPlayerbot.BotTextLocale"]["value"], "3")             # shown as it is
+            minds.write_settings(folder, {"AiPlayerbot.CoaMind.Workers": "2"}, os.path.join(folder, "bak"))
+            self.assertIn("AiPlayerbot.BotTextLocale = 3", open(path, encoding="utf-8").read())   # left untouched
 
     def test_write_in_place_and_add_the_missing(self):
         folder = tempfile.mkdtemp()
