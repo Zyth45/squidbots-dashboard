@@ -5,6 +5,7 @@
 - **Bots' language (Minds page and Chat page)**: English, Français or Español, each with a small flag, the launcher's 3 choices. Bots speak it everywhere, their usual lines and IA MIND+; a player who writes to them in another language is answered in theirs. A realm still at -1 (the old "game client" value) shows English and is left as it is until you pick one; "Apply now" also sends .reload config.
 - **A language flag for each alt**: next to its mood, Auto (it follows you), English or Français (Español shown, coming later). An order given in game ("speak english") is shown under it, read only. Hidden on a server before CoA Bots 3.4.2.
 - **Minds page in French**: the settings' help texts are now in French too.
+- **Chatter, livelier by default**: your alts chat in party every 2 to 4 minutes (was 5 to 10). New on a 3.4.2 server: bots chat in a raid (RaidChatter), your alts too (AltChatterRaid), every 1 to 3 minutes by default (RaidChatterMinMinutes, RaidChatterMaxMinutes). A server before 3.4.2 does not show these.
 
 ## 3.4.1 (for CoA Bots 3.4.1)
 

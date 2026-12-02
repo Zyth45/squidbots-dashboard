@@ -22,6 +22,9 @@ TEST_TIMEOUT = 4.0          # the "Test" button: Ollama on the same network answ
 
 # key, kind, default, lowest, highest, label, help. Out of bounds, the module takes the nearest bound: the page does
 # the same before writing, so the file says what the world uses.
+# CoA Bots 3.4.2 raid chatter: the names as IA MIND gives them (one line each to change)
+RAID_CHATTER_MIN = "AiPlayerbot.CoaMind.RaidChatterMinMinutes"
+RAID_CHATTER_MAX = "AiPlayerbot.CoaMind.RaidChatterMaxMinutes"
 KEYS = [
     ("AiPlayerbot.CoaMind.Enable", "bool", "0", None, None, "CoA Mind on",
      "Bots answer the players who talk to them with your language model. Off: they keep their usual lines."),
@@ -66,15 +69,26 @@ KEYS = [
      "Bots that surely answer a raid line to everyone, from 10 members (within RaidRepliesMax)."),
     # AltChatter (CoA IA MIND 6179749a): the server raises Max to Min when it is lower
     ("AiPlayerbot.CoaMind.AltChatter", "bool", "1", None, None, "My alts chat in party now and then",
-     "In a party (not a raid) with your own alts, now and then ONE alt says a short line of its own in party chat, in its "
+     "In a party with your own alts (in a raid too with AltChatterRaid), now and then ONE alt says a short line of its own in party chat, in its "
      "character (AltPersonality), in your language: the zone, its level, what the group does. Never in a fight, never "
      "within a minute of your own line, never twice in a row the same alt; with the model cold or busy, the turn is "
      "skipped (no bank line). Needs AiPlayerbot.CoaMind.IncludeAlts = 1 and AltPersonality = 1."),
-    ("AiPlayerbot.CoaMind.AltChatterMinMinutes", "int", "5", 1, 60, "Alts' chatter: shortest wait (minutes)",
-     "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
-    ("AiPlayerbot.CoaMind.AltChatterMaxMinutes", "int", "10", 1, 120, "Alts' chatter: longest wait (minutes)",
-     "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
+    ("AiPlayerbot.CoaMind.AltChatterMinMinutes", "int", "2", 1, 60, "Alts' chatter: shortest wait (minutes)",
+     "The wait between two of these lines in one party, drawn each time between Min and Max minutes (2 to 4 by default)."),
+    ("AiPlayerbot.CoaMind.AltChatterMaxMinutes", "int", "4", 1, 120, "Alts' chatter: longest wait (minutes)",
+     "The wait between two of these lines in one party, drawn each time between Min and Max minutes (2 to 4 by default)."),
+    # CoA Bots 3.4.2, chatter in a raid (user, 02/12: "1-3 minutes par defaut"). Shown only when the server has them.
+    ("AiPlayerbot.CoaMind.RaidChatter", "bool", "1", None, None, "Bots chat in a raid now and then",
+     "In a raid, now and then one bot says a short line of its own. Off: the raid stays quiet."),
+    ("AiPlayerbot.CoaMind.AltChatterRaid", "bool", "1", None, None, "My alts chat in a raid too",
+     "Your alts' chatter goes on in a raid, in party chat with their subgroup. Never in a battleground."),
+    (RAID_CHATTER_MIN, "int", "1", 1, 60, "Raid chatter: shortest wait (minutes)",
+     "The wait between two of these lines in one raid, drawn each time between Min and Max minutes (1 to 3 by default)."),
+    (RAID_CHATTER_MAX, "int", "3", 1, 120, "Raid chatter: longest wait (minutes)",
+     "The wait between two of these lines in one raid, drawn each time between Min and Max minutes (1 to 3 by default)."),
 ]
+# Keys a server before 3.4.2 does not know: shown and written only when its playerbots.conf (or .conf.dist) has them.
+NEWER = {"AiPlayerbot.CoaMind.RaidChatter", "AiPlayerbot.CoaMind.AltChatterRaid", RAID_CHATTER_MIN, RAID_CHATTER_MAX}
 BY_KEY = {row[0]: row for row in KEYS}
 # The "choice" keys: (value the .conf holds, label), the launcher's 3 (user, 02/12: the game client is English only, so
 # no "game client" choice). -1, the server's default, is shown as English; a value set elsewhere (3 deDE...) is shown as
@@ -83,7 +97,8 @@ CHOICES = {"AiPlayerbot.BotTextLocale": [("0", "English"), ("2", "Français"), (
 # (Min, Max, the one the module moves) pairs: Min never above Max. RaidReplies: Min goes down to Max (CoaLiveConfig.cpp);
 # AltChatter: Max goes up to Min (CoA IA MIND, 01/12).
 MIN_MAX = [("AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax", "min"),
-           ("AiPlayerbot.CoaMind.AltChatterMinMinutes", "AiPlayerbot.CoaMind.AltChatterMaxMinutes", "max")]
+           ("AiPlayerbot.CoaMind.AltChatterMinMinutes", "AiPlayerbot.CoaMind.AltChatterMaxMinutes", "max"),
+           (RAID_CHATTER_MIN, RAID_CHATTER_MAX, "max")]
 URL = re.compile(r"^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:\d{1,5})?$")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 NAME = re.compile(r"^[^\W\d_]{2,12}$")       # a character's name: letters only (accents too)
@@ -137,17 +152,28 @@ def _unquote(text):
     return text[1:-1] if len(text) >= 2 and text[0] == text[-1] == '"' else text
 
 
+def _known(conf_dir, text):
+    """The NEWER keys this server has: in playerbots.conf, or in the playerbots.conf.dist beside it."""
+    try:
+        dist = open(os.path.join(conf_dir or "", PLAYERBOTS + ".dist"), encoding="utf-8-sig", errors="replace").read()
+    except OSError:
+        dist = ""
+    return {key for key in NEWER if any(_line(key).search(t) for t in (text or "", dist))}
+
+
 def read_settings(conf_dir):
     """Every CoaMind key with its value in playerbots.conf, or its default when the file does not have it yet."""
     try:
         text = open(os.path.join(conf_dir or "", PLAYERBOTS), encoding="utf-8-sig", errors="replace").read()
     except OSError:
         text = None
+    known = _known(conf_dir, text)
     out = []
     for key, kind, default, low, high, label, help_text in KEYS:
         match = _line(key).search(text) if text is not None else None
         out.append({"key": key, "kind": kind, "default": default, "min": low, "max": high, "label": label,
-                    "help": help_text, "value": _unquote(match.group(2)) if match else default, "present": bool(match)})
+                    "help": help_text, "value": _unquote(match.group(2)) if match else default, "present": bool(match),
+                    "known": key not in NEWER or key in known})
         if kind == "choice":
             out[-1]["choices"] = [list(c) for c in CHOICES[key]]
     return {"file": text is not None, "settings": out}
@@ -183,7 +209,11 @@ def write_settings(conf_dir, changes, backup_dir):
     """Write `changes` ({key: value}) into playerbots.conf: in place, or in a "CoA Mind" block at the end for the keys the
     file does not have yet. A backup first; nothing written when one value is refused. Returns (written, backup, errors)."""
     errors, values = {}, {}
+    known = {row["key"] for row in read_settings(conf_dir)["settings"] if row["known"]} if NEWER & set(changes or {}) else set()
     for key, value in (changes or {}).items():
+        if key in NEWER and key not in known:
+            errors[key] = "this server does not have this setting yet (CoA Bots 3.4.2)"
+            continue
         text, problem = checked(key, value)
         if problem:
             errors[key] = problem

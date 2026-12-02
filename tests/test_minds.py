@@ -55,7 +55,7 @@ class SettingsTest(unittest.TestCase):
         for key, value in (("AiPlayerbot.CoaMind.Enable", "2"), ("AiPlayerbot.CoaMind.Url", "https://h"),
                            ("AiPlayerbot.CoaMind.Model", 'a"b'), ("AiPlayerbot.CoaMind.Workers", "x"), ("Other.Key", "1")):
             self.assertIsNone(minds.checked(key, value)[0], key)
-        self.assertEqual(len(minds.KEYS), 23)
+        self.assertEqual(len(minds.KEYS), 27)
         self.assertEqual(minds.checked("AiPlayerbot.BotTextLocale", "2"), ("2", None))       # the launcher's choices
         self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", "-1")[0])        # no "game client" choice any more
         self.assertIsNone(minds.checked("AiPlayerbot.BotTextLocale", "4")[0])
@@ -64,6 +64,30 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual([c[0] for c in minds.CHOICES["AiPlayerbot.BotTextLocale"]], ["0", "2", "6"])   # the launcher's 3
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
+
+    def test_raid_chatter_only_on_a_342_server(self):
+        defaults = {row[0]: row[2] for row in minds.KEYS}
+        self.assertEqual((defaults["AiPlayerbot.CoaMind.AltChatterMinMinutes"], defaults["AiPlayerbot.CoaMind.AltChatterMaxMinutes"]), ("2", "4"))
+        self.assertEqual((defaults[minds.RAID_CHATTER_MIN], defaults[minds.RAID_CHATTER_MAX]), ("1", "3"))
+        self.assertEqual((defaults["AiPlayerbot.CoaMind.RaidChatter"], defaults["AiPlayerbot.CoaMind.AltChatterRaid"]), ("1", "1"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "playerbots.conf")
+            open(path, "w", encoding="utf-8").write("AiPlayerbot.CoaMind.Enable = 1" + chr(10))
+            known = {r["key"]: r["known"] for r in minds.read_settings(folder)["settings"]}
+            self.assertFalse(known[minds.RAID_CHATTER_MIN] or known["AiPlayerbot.CoaMind.RaidChatter"])
+            self.assertTrue(known["AiPlayerbot.CoaMind.AltChatter"])
+            written, backup, errors = minds.write_settings(folder, {minds.RAID_CHATTER_MIN: "2", "AiPlayerbot.CoaMind.Enable": "0"},
+                                                           os.path.join(folder, "backups"))
+            self.assertIn(minds.RAID_CHATTER_MIN, errors)
+            self.assertEqual(open(path).read(), "AiPlayerbot.CoaMind.Enable = 1" + chr(10))
+            # the .conf.dist of 3.4.2 has them: shown, and written into the .conf
+            open(path + ".dist", "w", encoding="utf-8").write(minds.RAID_CHATTER_MIN + " = 1" + chr(10) + minds.RAID_CHATTER_MAX
+                                                               + " = 3" + chr(10) + "AiPlayerbot.CoaMind.RaidChatter = 1" + chr(10))
+            self.assertTrue({r["key"]: r["known"] for r in minds.read_settings(folder)["settings"]}[minds.RAID_CHATTER_MIN])
+            self.assertEqual(minds.write_settings(folder, {minds.RAID_CHATTER_MIN: "5", minds.RAID_CHATTER_MAX: "2"},
+                                                  os.path.join(folder, "backups"))[2], {})
+            rows = {r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}
+            self.assertEqual((rows[minds.RAID_CHATTER_MIN], rows[minds.RAID_CHATTER_MAX]), ("5", "5"))   # Max goes up to Min
 
     def test_locale_set_elsewhere_is_kept(self):
         import tempfile

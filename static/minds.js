@@ -73,6 +73,8 @@ const MINDS_WORDS = {
     on: "oui", off: "non", ms: " ms",
   },
 };
+// CoA Bots 3.4.2 raid chatter, the names of webapp/minds.py RAID_CHATTER_MIN / MAX (one line each to change)
+const MINDS_RAID_MIN = "AiPlayerbot.CoaMind.RaidChatterMinMinutes", MINDS_RAID_MAX = "AiPlayerbot.CoaMind.RaidChatterMaxMinutes";
 // The settings' own labels stay in English in the file (webapp/minds.py); the French page has its own.
 const MINDS_LABELS_FR = {
   "AiPlayerbot.CoaMind.Enable": "CoA Mind activé", "AiPlayerbot.CoaMind.TimeoutMs": "Attente la plus longue (ms)",
@@ -88,6 +90,8 @@ const MINDS_LABELS_FR = {
   "AiPlayerbot.CoaMind.RaidRepliesMax": "Bots qui répondent à une ligne à tout le raid, au plus",
   "AiPlayerbot.CoaMind.RaidRepliesMin": "Bots qui répondent à une ligne à tout le raid, à coup sûr",
   "AiPlayerbot.BotTextLocale": "Langue des bots",
+  "AiPlayerbot.CoaMind.RaidChatter": "Les bots papotent en raid de temps en temps", "AiPlayerbot.CoaMind.AltChatterRaid": "Mes alts papotent en raid aussi",
+  [MINDS_RAID_MIN]: "Papotage en raid : attente la plus courte (minutes)", [MINDS_RAID_MAX]: "Papotage en raid : attente la plus longue (minutes)",
 };
 // The help texts in French (webapp/minds.py KEYS has them in English)
 const MINDS_HELP_FR = {
@@ -110,12 +114,16 @@ const MINDS_HELP_FR = {
   "AiPlayerbot.CoaMind.AltPersonality": "Tes alts ont un côté RP : une humeur, et tes propres mots pour eux (200 caractères), réglés ici.",
   "AiPlayerbot.CoaMind.RaidRepliesMax": "Le plus de bots qui répondent à une ligne de raid ou de champ de bataille à tout le monde (1 : un bot, comme avant).",
   "AiPlayerbot.CoaMind.RaidRepliesMin": "Les bots qui répondent à coup sûr à une ligne de raid à tout le monde, dès 10 membres (dans la limite du maximum).",
-  "AiPlayerbot.CoaMind.AltChatter": "En groupe (pas en raid) avec tes alts, de temps en temps UN alt dit une courte phrase à lui en groupe, "
+  "AiPlayerbot.CoaMind.AltChatter": "En groupe avec tes alts (en raid aussi avec AltChatterRaid), de temps en temps UN alt dit une courte phrase à lui en groupe, "
     + "selon son caractère, dans ta langue : la zone, son niveau, ce que fait le groupe. Jamais en combat, jamais dans la minute de ta propre ligne, "
     + "jamais deux fois de suite le même alt ; modèle froid ou occupé : le tour passe (pas de phrase habituelle). "
     + "Demande IncludeAlts = 1 et AltPersonality = 1.",
-  "AiPlayerbot.CoaMind.AltChatterMinMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
-  "AiPlayerbot.CoaMind.AltChatterMaxMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
+  "AiPlayerbot.CoaMind.AltChatterMinMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes (2 à 4 par défaut).",
+  "AiPlayerbot.CoaMind.AltChatterMaxMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes (2 à 4 par défaut).",
+  "AiPlayerbot.CoaMind.RaidChatter": "En raid, de temps en temps un bot dit une courte phrase à lui. Désactivé : le raid reste calme.",
+  "AiPlayerbot.CoaMind.AltChatterRaid": "Le papotage de tes alts continue en raid, en groupe avec leur sous-groupe. Jamais en champ de bataille.",
+  [MINDS_RAID_MIN]: "L’attente entre deux de ces phrases dans un raid, tirée chaque fois entre Min et Max minutes (1 à 3 par défaut).",
+  [MINDS_RAID_MAX]: "L’attente entre deux de ces phrases dans un raid, tirée chaque fois entre Min et Max minutes (1 à 3 par défaut).",
 };
 let MINDS_RELOAD_CONFIG = false;   // the bots' default language was saved: "Apply now" sends .reload config too
 let MINDS = null, MINDS_MODELS = null, MINDS_TEST = null, MINDS_NOTE = null, MINDS_PLAYER = "", MINDS_OFFSET = 0, mindsTimer = null;
@@ -184,7 +192,8 @@ function renderMinds() {
     ? '<p class="meta ok">' + esc(test.models.length ? w.found(test.models.length, test.ms) : w.noModels) + "</p>"
       + (test.local ? "" : '<p class="warn">' + esc(w.notLocal) + "</p>")
     : '<p class="warn">' + esc(test.error || "") + "</p>";
-  const others = (MINDS.settings || []).filter(s => !/\.(Url|Model|KeepAliveMinutes)$/.test(s.key));
+  // known false: a key this server does not have yet (before 3.4.2), not shown and never written
+  const others = (MINDS.settings || []).filter(s => s.known !== false && !/\.(Url|Model|KeepAliveMinutes)$/.test(s.key));
   const keepAlive = (MINDS.settings || []).filter(s => /\.KeepAliveMinutes$/.test(s.key));
   const when = !MINDS.console ? w.noConsole : !MINDS.running ? w.stopped : w.whenApplied;
   const connection = '<section class="card"><h2>' + esc(w.connection) + '</h2><p class="meta">' + esc(w.intro) + "</p>"
