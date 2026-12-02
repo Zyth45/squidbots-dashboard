@@ -27,9 +27,8 @@ KEYS = [
      "Bots answer the players who talk to them with your language model. Off: they keep their usual lines."),
     # CoA Bots 3.4.2 (contrat-langue-342.md): no new key, the launcher's "Bots' language". IA MIND+ speaks it last, after
     # the orders and the line's own language: 2 French, 0 English, any other value the player's game client.
-    ("AiPlayerbot.BotTextLocale", "choice", "-1", None, None, "Bots' default language",
-     "The language bots speak to you when nothing else decides it (an order given in game, the language of your line). "
-     "IA MIND+ speaks English and French; the other choices follow your game client. Their usual lines follow it too."),
+    ("AiPlayerbot.BotTextLocale", "choice", "-1", None, None, "Bots' language",
+     "Bots speak this language everywhere: their usual lines and IA MIND+. A player who writes to them in another language is answered in theirs."),
     ("AiPlayerbot.CoaMind.Url", "url", "http://127.0.0.1:11434", None, None, "Ollama address",
      "Where your Ollama listens, http only (the module does not speak https). The default is this machine."),
     ("AiPlayerbot.CoaMind.Model", "model", "gemma3n:e4b", None, None, "Model",
@@ -77,10 +76,10 @@ KEYS = [
      "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
 ]
 BY_KEY = {row[0]: row for row in KEYS}
-# The "choice" keys: (value the .conf holds, label), the launcher's 4 (launcher-055, "Langue des bots"). A value set
-# elsewhere (3 deDE, 8 ruRU...) is shown as it is and left untouched: the page only writes what the player changed.
-CHOICES = {"AiPlayerbot.BotTextLocale": [("-1", "Each player's game language"), ("0", "English"), ("2", "Français"),
-                                         ("6", "Español")]}
+# The "choice" keys: (value the .conf holds, label), the launcher's 3 (user, 02/12: the game client is English only, so
+# no "game client" choice). -1, the server's default, is shown as English; a value set elsewhere (3 deDE...) is shown as
+# it is. Neither is rewritten: the page only writes what the player changed.
+CHOICES = {"AiPlayerbot.BotTextLocale": [("0", "English"), ("2", "Français"), ("6", "Español")]}
 # (Min, Max, the one the module moves) pairs: Min never above Max. RaidReplies: Min goes down to Max (CoaLiveConfig.cpp);
 # AltChatter: Max goes up to Min (CoA IA MIND, 01/12).
 MIN_MAX = [("AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax", "min"),

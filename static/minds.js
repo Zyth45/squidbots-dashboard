@@ -87,13 +87,12 @@ const MINDS_LABELS_FR = {
   "AiPlayerbot.CoaMind.Guild": "Les bots de ma guilde me répondent en /g", "AiPlayerbot.CoaMind.IncludeAlts": "Mes alts parlent avec IA MIND+", "AiPlayerbot.CoaMind.AltPersonality": "Mes alts ont une personnalité",
   "AiPlayerbot.CoaMind.RaidRepliesMax": "Bots qui répondent à une ligne à tout le raid, au plus",
   "AiPlayerbot.CoaMind.RaidRepliesMin": "Bots qui répondent à une ligne à tout le raid, à coup sûr",
-  "AiPlayerbot.BotTextLocale": "Langue par défaut des bots",
+  "AiPlayerbot.BotTextLocale": "Langue des bots",
 };
 // The help texts in French (webapp/minds.py KEYS has them in English)
 const MINDS_HELP_FR = {
   "AiPlayerbot.CoaMind.Enable": "Les bots répondent aux joueurs qui leur parlent avec ton modèle de langage. Désactivé : ils gardent leurs phrases habituelles.",
-  "AiPlayerbot.BotTextLocale": "La langue que les bots te parlent quand rien d’autre ne la décide (un ordre donné en jeu, la langue de ta ligne). "
-    + "IA MIND+ parle anglais et français ; les autres choix suivent ton client de jeu. Leurs phrases habituelles la suivent aussi.",
+  "AiPlayerbot.BotTextLocale": "Les bots parlent cette langue partout : leurs phrases habituelles et IA MIND+. Un joueur qui leur écrit dans une autre langue reçoit la réponse dans la sienne.",
   "AiPlayerbot.CoaMind.Url": "Où écoute ton Ollama, en http seulement (le module ne parle pas https). Par défaut, cette machine.",
   "AiPlayerbot.CoaMind.Model": "Un des modèles de ton Ollama (Tester les liste) ; « nom » trouve « nom:latest ». Vide : rien n’est appelé.",
   "AiPlayerbot.CoaMind.KeepAliveMinutes": "Le modèle reste en mémoire vidéo ce temps-là après la dernière ligne, puis Ollama rend la carte au jeu. "
@@ -118,7 +117,6 @@ const MINDS_HELP_FR = {
   "AiPlayerbot.CoaMind.AltChatterMinMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
   "AiPlayerbot.CoaMind.AltChatterMaxMinutes": "L’attente entre deux de ces phrases dans un groupe, tirée chaque fois entre Min et Max minutes.",
 };
-const MINDS_CHOICES_FR = { "-1": "Langue du jeu de chaque joueur" };
 let MINDS_RELOAD_CONFIG = false;   // the bots' default language was saved: "Apply now" sends .reload config too
 let MINDS = null, MINDS_MODELS = null, MINDS_TEST = null, MINDS_NOTE = null, MINDS_PLAYER = "", MINDS_OFFSET = 0, mindsTimer = null;
 
@@ -145,10 +143,11 @@ function mindsField(s, w) {
   const help = helpText ? '<span class="meta">' + esc(helpText) + "</span>" : "";
   let input;
   if (s.kind === "choice") {
-    // a value set elsewhere stays shown and chosen: Save writes only what changed, so it is kept as it is
-    const choices = (s.choices || []).concat((s.choices || []).some(c => c[0] === s.value) ? [] : [[s.value, s.value]]);
-    input = '<select data-mind="' + esc(s.key) + '">' + choices.map(c => '<option value="' + esc(c[0]) + '"'
-      + (c[0] === s.value ? " selected" : "") + ">" + esc((lang === "fr" && MINDS_CHOICES_FR[c[0]]) || c[1]) + "</option>").join("") + "</select>";
+    // -1 shows as English, a value set elsewhere as it is; data-mind-was: Save writes only what the player changed
+    const shown = botLangShown(s.value);
+    const choices = (s.choices || []).concat((s.choices || []).some(c => c[0] === shown) ? [] : [[shown, shown]]);
+    input = '<span class="bot-lang-pick">' + botFlag(shown) + '<select data-mind="' + esc(s.key) + '" data-mind-was="' + esc(shown) + '" data-bot-flag>'
+      + choices.map(c => '<option value="' + esc(c[0]) + '"' + (c[0] === shown ? " selected" : "") + ">" + esc(c[1]) + "</option>").join("") + "</select></span>";
   } else if (s.kind === "bool") {
     input = '<select data-mind="' + esc(s.key) + '"><option value="1"' + (s.value === "1" ? " selected" : "") + ">" + esc(w.on)
       + '</option><option value="0"' + (s.value !== "1" ? " selected" : "") + ">" + esc(w.off) + "</option></select>";
@@ -310,7 +309,10 @@ document.addEventListener("click", async event => {
   } else if (target.id === "mindSave") {
     const changes = {};
     const edited = (key, value) => { if (String(value).trim() !== String(mindsSetting(key).value ?? "")) changes[key] = value; };
-    for (const node of document.querySelectorAll("[data-mind]")) edited(node.dataset.mind, node.value);
+    for (const node of document.querySelectorAll("[data-mind]")) {
+      if (node.dataset.mindWas === undefined) edited(node.dataset.mind, node.value);
+      else if (node.value !== node.dataset.mindWas) changes[node.dataset.mind] = node.value;
+    }
     edited("AiPlayerbot.CoaMind.Url", document.getElementById("mindUrl").value);
     edited("AiPlayerbot.CoaMind.Model", document.getElementById("mindModel").value);
     if (!Object.keys(changes).length) { mindsNote(w.unchanged); return; }

@@ -105,9 +105,9 @@ SETTINGS = [Setting(*row) for row in (
     ("AiPlayerbot.BroadcastToWorldGlobalChance", PLAYERBOTS, "Channels and chat", "Bot chatter in the realm-wide channel", "int", None, "restart",
      "0 to 30000; 0 keeps bots out of the realm-wide channel, which everybody reads. Their chatter belongs in Zone."),
     ("AiPlayerbot.BotTextLocale", PLAYERBOTS, "Channels and chat", "Language of the bots' chat", "choice",
-     ["-1", "0", "2", "6"], "restart",
+     ["0", "2", "6"], "restart",
      "The language of everything bots say on their own: channels, say, whispers, replies (the ai_playerbot_texts lines). "
-     "Auto follows the game client of the players online. Without AI."),
+     "English, Français or Español; a player who writes in another language is answered in theirs (IA MIND+)."),
     ("AiPlayerbot.BotsWhisperPublic", PLAYERBOTS, "Channels and chat", "Bots whisper unasked", "bool", None, "restart",
      "On: bots whisper a player who writes in a channel, and tell their master every potion and buff. Off: a word in a channel no longer brings a wall of whispers."),
     ("AiPlayerbot.PublicReplyChance", PLAYERBOTS, "Channels and chat", "Bots answering a channel message (%)", "int", None, "restart",
@@ -161,8 +161,8 @@ BY_KEY = {entry.key: entry for entry in SETTINGS}
 
 # What a choice means, for the page. The value is what the .conf holds.
 CHOICE_LABELS = {
-    # the launcher's 4 (launcher-055); another value already set is shown and kept as it is
-    "AiPlayerbot.BotTextLocale": {"-1": "Each player's game language", "0": "English", "2": "Français", "6": "Español"},
+    # the launcher's 3 (user, 02/12); -1 is shown as English, another value already set as it is, both kept
+    "AiPlayerbot.BotTextLocale": {"0": "English", "2": "Français", "6": "Español"},
 }
 
 # Settings a .conf may not have yet (mod-playerbots reads them, its .conf.dist did not list them):

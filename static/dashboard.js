@@ -68,8 +68,8 @@ const WORDS = {
     pvpObjectives: { captures: "Flags captured", drapeaux_rendus: "Flags returned", bases_attaquees: "Bases assaulted",
       bases_defendues: "Bases defended", tours_prises: "Towers taken", tours_defendues: "Towers defended",
       cimetieres_pris: "Graveyards taken", cimetieres_defendus: "Graveyards defended", mines: "Mines taken" },
-    botLangTitle: "Language of the bots' chat",
-    botLangHelp: "What bots say on their own (channels, say, whispers) comes from the server's translated lines: pick the language here. No AI involved.",
+    botLangTitle: "Bots' language",
+    botLangHelp: "Bots speak this language everywhere: their usual lines and IA MIND+. A player who writes to them in another language is answered in theirs.",
     botLangApply: "Apply", botLangUnchanged: "Unchanged.", botLangMissing: "playerbots.conf was not found, so the language cannot be set from here.",
     botLangRunning: "Read when the game server starts: apply, then restart it.",
     botLangStopped: "The game server is stopped: the language applies when it starts.",
@@ -195,8 +195,8 @@ const WORDS = {
     pvpObjectives: { captures: "Drapeaux capturés", drapeaux_rendus: "Drapeaux rendus", bases_attaquees: "Bases attaquées",
       bases_defendues: "Bases défendues", tours_prises: "Tours prises", tours_defendues: "Tours défendues",
       cimetieres_pris: "Cimetières pris", cimetieres_defendus: "Cimetières défendus", mines: "Mines prises" },
-    botLangTitle: "Langue du chat des bots",
-    botLangHelp: "Ce que les bots disent d'eux-mêmes (canaux, dire, chuchotements) vient des répliques traduites du serveur : choisissez la langue ici. Sans IA.",
+    botLangTitle: "Langue des bots",
+    botLangHelp: "Les bots parlent cette langue partout : leurs phrases habituelles et IA MIND+. Un joueur qui leur écrit dans une autre langue reçoit la réponse dans la sienne.",
     botLangApply: "Appliquer", botLangUnchanged: "Inchangé.", botLangMissing: "playerbots.conf est introuvable, la langue ne peut pas être réglée d'ici.",
     botLangRunning: "Lu au démarrage du serveur de jeu : appliquez, puis redémarrez-le.",
     botLangStopped: "Le serveur de jeu est arrêté : la langue s'appliquera à son démarrage.",
@@ -1155,6 +1155,29 @@ document.addEventListener("click", async event => {
 // (channels, say, whispers), from the translations in ai_playerbot_texts. No AI involved.
 const BOT_LANG_KEY = "AiPlayerbot.BotTextLocale";
 
+// -1 (the server's default, "the game client") is English: the client exists in English only (user, 02/12)
+const botLangShown = value => (value === "-1" ? "0" : String(value));
+// Small flags drawn here (no image pack): BotTextLocale values, and the alts' en / fr / es
+const BOT_FLAGS = {
+  "0": '<rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/>'
+    + '<path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="12"/>'
+    + '<path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/>',
+  "2": '<rect width="20" height="40" fill="#0055a4"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#ef4135"/>',
+  "6": '<rect width="60" height="40" fill="#aa151b"/><rect y="10" width="60" height="20" fill="#f1bf00"/>',
+};
+const FLAG_OF_LANG = { en: "0", fr: "2", es: "6" };
+function botFlag(value) {
+  const art = BOT_FLAGS[FLAG_OF_LANG[value] || value];
+  return '<svg class="bot-flag" viewBox="0 0 60 40" width="18" height="12" aria-hidden="true"' + (art ? "" : ' style="visibility:hidden"') + ">" + (art || "") + "</svg>";
+}
+// a select marked data-bot-flag keeps the flag just before it in step with its value
+document.addEventListener("change", event => {
+  const select = event.target;
+  if (!select.matches || !select.matches("select[data-bot-flag]")) return;
+  const flag = select.previousElementSibling;
+  if (flag && flag.classList.contains("bot-flag")) flag.outerHTML = botFlag(select.value);
+});
+
 async function renderBotLang() {
   const host = document.getElementById("botLang");
   if (!host || !(await configEditable())) return;
@@ -1162,17 +1185,18 @@ async function renderBotLang() {
   try { config = await (await fetch("/api/config", { cache: "no-store" })).json(); } catch (error) { return; }
   const row = (config.settings || []).find(s => s.key === BOT_LANG_KEY);
   if (!row) { host.innerHTML = '<p class="empty">' + esc(W.botLangMissing) + "</p>"; return; }
-  // a value set elsewhere (not one of the launcher's 4) stays shown and chosen; Apply leaves it as it is
-  const choices = row.choices.includes(row.value) ? row.choices : row.choices.concat([row.value]);
-  host.innerHTML = '<p class="set-help">' + esc(W.botLangHelp) + '</p><div class="search-row">'
-    + '<select id="botLangSelect">' + choices.map(c => '<option value="' + esc(c) + '"' + (c === row.value ? " selected" : "")
+  // -1 shows as English, a value set elsewhere as it is; Apply leaves either as it is until the player picks another
+  const shown = botLangShown(row.value);
+  const choices = row.choices.includes(shown) ? row.choices : row.choices.concat([shown]);
+  host.innerHTML = '<p class="set-help">' + esc(W.botLangHelp) + '</p><div class="search-row">' + botFlag(shown)
+    + '<select id="botLangSelect" data-bot-flag>' + choices.map(c => '<option value="' + esc(c) + '"' + (c === shown ? " selected" : "")
       + ">" + esc((row.labels || {})[c] || c) + "</option>").join("") + "</select>"
     + '<button class="btn primary" type="button" id="botLangApply">' + esc(W.botLangApply) + "</button></div>"
     + '<p class="meta" id="botLangNote">' + esc(config.serverRunning ? W.botLangRunning : W.botLangStopped) + "</p>";
   document.getElementById("botLangApply").addEventListener("click", async () => {
     const value = document.getElementById("botLangSelect").value;
     const note = document.getElementById("botLangNote");
-    if (value === row.value) { note.textContent = W.botLangUnchanged; return; }
+    if (value === shown) { note.textContent = W.botLangUnchanged; return; }
     let answer;
     try {
       answer = await (await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" },

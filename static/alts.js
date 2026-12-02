@@ -79,9 +79,9 @@ function altRow(w, r, many) {
     + esc(w.templates[m] || "") + '">' + esc(w.moods[m] || m) + "</button>").join("");
   const warn = typeof filterWarnings === "function" ? warningsText(w.warn, filterWarnings(r.text)) : "";
   // the alt's flag (CoA Bots 3.4.2): only when the server has the language table (ALTS.langs); Español is shown, not offered yet
-  const flag = !ALTS.langs ? "" : '<td><select data-alt-lang="' + g + '" title="' + esc(w.langHelp) + '">'
+  const flag = !ALTS.langs ? "" : '<td><span class="bot-lang-pick">' + botFlag(r.lang) + '<select data-alt-lang="' + g + '" data-bot-flag title="' + esc(w.langHelp) + '">'
     + ["auto", ...ALTS.langs, "es"].map(l => '<option value="' + esc(l) + '"' + (l === r.lang ? " selected" : "")
-      + (l === "auto" || ALTS.langs.includes(l) ? "" : " disabled") + ">" + esc(w.langs[l] || l) + "</option>").join("") + "</select>"
+      + (l === "auto" || ALTS.langs.includes(l) ? "" : " disabled") + ">" + esc(w.langs[l] || l) + "</option>").join("") + "</select></span>"
     + ((r.orders || []).length ? '<br><span class="meta">' + esc(w.ordered(r.orders.join(", "))) + "</span>" : "") + "</td>";
   return '<tr data-alt-row="' + g + '"><td><b>' + esc(r.name) + '</b><br><span class="meta">' + esc(w.level(r.level))
     + (many ? " · " + esc(r.account) : "") + '</span></td><td><span class="legend-state alt-state-' + esc(r.state) + '">' + esc(w.states[r.state] || r.state)
