@@ -922,16 +922,16 @@ def _demo_groups(now):
     real = {"running": running, "byDungeon": by, "last": last,
             "today": {"since": since, "runs": sum(b["runs"] for b in by), "cleared": sum(b["cleared"] for b in by),
                       "wipes": sum(b["wipes"] for b in by), "bossKills": sum(b["cleared"] for b in by) * 5}}
-    sim = {"running": [{"dungeon": 209, "dungeonName": "Zul'Farrak", "faction": "horde", "level": 46, "bots": 5, "phase": "inside",
+    sim = {"running": [{"dungeon": 209, "dungeonName": "Zul'Farrak", "faction": "horde", "level": 46, "tier": "heroic", "bots": 5, "phase": "inside",
                         "startedAt": int(now - 600), "endsAt": int(now + 1200), "bosses": 6},
                        {"dungeon": 36, "dungeonName": "The Deadmines", "faction": "alliance", "level": 19, "bots": 5, "phase": "gathering",
                         "startedAt": int(now - 120), "endsAt": None, "bosses": 0}],
            "today": {"since": since, "runs": r.randint(8, 20), "bossKills": r.randint(40, 90), "items": r.randint(30, 80)},
-           "last": [{"dungeon": 47, "dungeonName": "Razorfen Kraul", "bots": 5, "durationS": 1500, "bossesKilled": 5, "at": int(now - 1800)}]}
+           "last": [{"dungeon": 47, "dungeonName": "Razorfen Kraul", "tier": "normal", "bots": 5, "durationS": 1500, "bossesKilled": 5, "at": int(now - 1800)}]}
     bg = {"running": [{"bg": 489, "bgName": "Warsong Gulch", "levelMin": 50, "levelMax": 59, "alliance": 10, "horde": 10, "phase": "playing",
                        "startedAt": int(now - 500), "endsAt": int(now + 700)}],
           "today": {"since": since, "matches": r.randint(5, 15), "allianceWins": r.randint(2, 7), "hordeWins": r.randint(2, 7),
-                    "honor": r.randint(20000, 60000), "purchases": r.randint(1, 9)},
+                    "honor": r.randint(20000, 60000), "purchases": r.randint(1, 9), "shopPurchases": r.randint(0, 6)},
           "last": [{"bg": 529, "bgName": "Arathi Basin", "levelMin": 50, "levelMax": 59, "bots": 30, "winner": "alliance", "durationS": 1320,
                     "honor": 9400, "at": int(now - 2600)}]}
     dc = [{"runId": 9001, "instance": 901, "dungeon": "sfk", "dungeonName": "Shadowfang Keep", "difficulty": 0, "startedAtMs": int((now - 4000) * 1000),

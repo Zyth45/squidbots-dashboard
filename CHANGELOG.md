@@ -6,6 +6,7 @@
 - **A language flag for each alt**: next to its mood, Auto (it follows you), English or Français (Español shown, coming later). An order given in game ("speak english") is shown under it, read only. Hidden on a server before CoA Bots 3.4.2.
 - **Minds page in French**: the settings' help texts are now in French too.
 - **Chatter, livelier by default**: your alts chat in party every 2 to 4 minutes (was 5 to 10). New on a 3.4.2 server: bots chat in a raid (RaidChatter), your alts too (AltChatterRaid), every 1 to 3 minutes by default (RaidChatterMinMinutes, RaidChatterMaxMinutes). A server before 3.4.2 does not show these.
+- **Living world, gear60**: a simulated dungeon shows its tier (heroic or mythic; normal shows nothing), and the battlegrounds card shows the honor gear bought today, after a simulated battleground and in the honor rounds of real battlegrounds. A server without these figures shows the page as before.
 
 ## 3.4.1 (for CoA Bots 3.4.1)
 

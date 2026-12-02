@@ -66,6 +66,7 @@ const VIVANT_WORDS = {
     simOff: "Simulated dungeons are off: AiPlayerbot.CoaWorld.DungeonSim.Enable = 1 in playerbots.conf.",
     phase: { gathering: "gathering", inside: "inside", back: "coming back", playing: "playing" }, faction: { alliance: "Alliance", horde: "Horde" },
     realSim: (a, b) => a + " real · " + b + " simulated", realOnly: "real groups", sinceAt: t => "since " + t, simItems: n => n + " items looted by simulated runs today",
+    bgBought: (p, shop) => "Honor gear bought today: " + p + " after a simulated battleground" + (shop === null ? "" : ", " + shop + " in the honor rounds (real battlegrounds)"),
     bgToday: (m, a, h, hon) => "Today: " + m + " matches, Alliance " + a + " · Horde " + h + " wins, " + hon + " honor", won: side => side + " won", honor: "honor",
     everyone: "Everyone online", allChars: "Characters online", whoCols: ["Players", "Alts", "Bots", "All"], split: (p, a, b) => p + " players · " + a + " alts · " + b + " bots",
     place: { arena: "Arena", battleground: "Battleground", raid: "Raid", dungeon: "Dungeon", capital: "Capital", world: "Out in the world" },
@@ -170,6 +171,7 @@ const VIVANT_WORDS = {
     simOff: "Les donjons simulés sont coupés : AiPlayerbot.CoaWorld.DungeonSim.Enable = 1 dans playerbots.conf.",
     phase: { gathering: "rassemblement", inside: "à l’intérieur", back: "retour", playing: "en cours" }, faction: { alliance: "Alliance", horde: "Horde" },
     realSim: (a, b) => a + " réels · " + b + " simulés", realOnly: "groupes réels", sinceAt: t => "depuis " + t, simItems: n => n + " objets ramassés par les runs simulés aujourd’hui",
+    bgBought: (p, shop) => "Équipement d’honneur acheté aujourd’hui : " + p + " après un BG simulé" + (shop === null ? "" : ", " + shop + " dans les rondes d’honneur (vrais BG)"),
     bgToday: (m, a, h, hon) => "Aujourd’hui : " + m + " matchs, victoires Alliance " + a + " · Horde " + h + ", " + hon + " points d’honneur", won: side => "victoire " + side, honor: "honneur",
     everyone: "Tout le monde en ligne", allChars: "Personnages en ligne", whoCols: ["Joueurs", "Alts", "Bots", "Total"], split: (p, a, b) => p + " joueurs · " + a + " alts · " + b + " bots",
     place: { arena: "Arène", battleground: "Champ de bataille", raid: "Raid", dungeon: "Donjon", capital: "Capitale", world: "Dans le monde" },
@@ -535,6 +537,8 @@ function progressStrip(w) {
     [w.auctionsNow, eco.auctions === null || eco.auctions === undefined ? "–" : num(eco.auctions), ""]]) + "</section>";
 }
 
+const TIER_INDEX = { heroic: 1, mythic: 2 };   // monde.json dungeon_sim tier -> w.difficulty
+
 // The random bots' equipment (webapp/gear.py: the database, once an hour), by band of 10 levels, and its daily curve.
 function vivantEquipment(body, w) {
   const g = VIVANT.gear || {};
@@ -620,7 +624,8 @@ function vivantGroups(body, w) {
   const note = text => '<p class="empty">' + esc(text) + "</p>";
   const table = (head, rows) => '<div class="scroll"><table>' + (head ? "<thead><tr>" + head + "</tr></thead>" : "") + "<tbody>" + rows + "</tbody></table></div>";
   const name = r => esc(r.dungeonName || r.bgName || "#" + (r.map || r.dungeon || r.bg)) +
-    (r.difficulty ? ' <span class="meta">' + esc(w.difficulty[r.difficulty] || "") + "</span>" : "") + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "");
+    // gear60 (CoA Bots 3.4.2): a simulated run's "tier", normal (not shown), heroic or mythic; absent before
+    (r.difficulty || TIER_INDEX[r.tier] ? ' <span class="meta">' + esc(w.difficulty[r.difficulty || TIER_INDEX[r.tier]] || "") + "</span>" : "") + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "");
   const who = r => w.split(num(r.players || 0), num(r.alts || 0), num(r.bots || 0));
   const progress = (k, t) => t ? '<div class="bar" title="' + k + "/" + t + '"><i style="width:' + (k / Math.max(1, t) * 100) + '%"></i></div><div class="meta">' +
     k + "/" + t + " " + esc(w.bosses) + "</div>" : '<div class="meta">' + num(k) + " " + esc(w.bosses) + "</div>";
@@ -686,6 +691,8 @@ function vivantGroups(body, w) {
     '<section class="card"><h2>' + esc(w.bgNow) + "</h2>" + (realBg || note(w.noRealBg)) +
       (!bg ? '<p class="meta">' + esc(w.bgSimOff) + "</p>" : '<h2 class="later">' + esc(w.bgSimTitle) + "</h2>" + (bgRunning || note(w.noBg)) +
         '<p class="meta">' + esc(w.bgToday(num(bt.matches || 0), num(bt.allianceWins || 0), num(bt.hordeWins || 0), num(bt.honor || 0))) + "</p>" +
+        // purchases: after a simulated battleground; shopPurchases (gear60, CoA Bots 3.4.2): the honor rounds, absent before
+        (bt.purchases != null || bt.shopPurchases != null ? '<p class="meta">' + esc(w.bgBought(num(bt.purchases || 0), bt.shopPurchases != null ? num(bt.shopPurchases) : null)) + "</p>" : "") +
         (bgLast ? table("", bgLast) : "")) + "</section>" +
     '<section class="card"><h2>' + esc(w.bgDays) + '</h2><div class="chart" id="vvBgDays"></div></section>' +
     (dc.length ? fold("dc", w.dcRuns, lastRunsCard(w, dc).replace(esc(w.lastRuns), esc(w.dcRuns)), true) : "");
