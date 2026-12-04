@@ -139,6 +139,8 @@ class AccessTest(unittest.TestCase):
         self.refused(lambda: check(modo, action="ban", account="JOUEUR"), 403)
         self.refused(lambda: check(modo, action="money", guid=3), 403)
         self.refused(lambda: check(modo, action="kick", guid=2), 403)      # a higher level
+        check(chef, action="unstuck", guid=4)                              # the same level: help only
+        self.refused(lambda: check(modo, action="revive", guid=2), 403)    # a higher level, even to help
         self.refused(lambda: check(chef, action="kick", guid=4), 403)      # the same level
         self.refused(lambda: check(chef, action="money", guid=2), 403)     # gold for oneself
         self.refused(lambda: check(chef, action="ban", account="CONSOLE"), 403)
@@ -188,7 +190,7 @@ class CountdownTest(unittest.TestCase):
             sent.append(line)
             if line.startswith("server "):
                 alive[0] = 0
-        one = countdown.Countdown("Realm", console, lambda: alive[0], start, lambda *what: notes.append(what))
+        one = countdown.Countdown("Realm", console, lambda: alive[0], start, lambda *what: notes.append(what), patience=0)
         return countdown, one, sent, notes
 
     def wait(self, one):
@@ -214,6 +216,19 @@ class CountdownTest(unittest.TestCase):
         self.assertEqual(sent[-1], "server restart 1s")
         self.assertIn(".announce Realm restarts now.", sent)
         self.assertEqual(notes, [(True, "started")])
+
+    def test_the_launcher_goes_first(self):
+        started = []
+        countdown, one, sent, notes = self.countdown(lambda: started.append(1) or (True, "started"))
+        one.patience, seen = 0.5, []
+        one.world = lambda: seen.append(1) or (42 if len(seen) == 1 else 0 if len(seen) < 4 else 43)     # running, gone, back
+        old, countdown.SOONEST = countdown.SOONEST, 0.1
+        try:
+            one.begin("restart", 0, False)
+            self.wait(one)
+        finally:
+            countdown.SOONEST = old
+        self.assertEqual((started, notes), ([], [(True, "The world is starting again.")]))
 
     def test_cancel_is_announced_and_nothing_stops(self):
         import time

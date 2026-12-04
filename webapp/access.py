@@ -35,7 +35,7 @@ KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revi
 LEVELS = {"moderate": 2, "power": 3, "gifts": 3, "world": 3}
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")
 ON_AN_ACCOUNT = ("ban", "unban")
-HARMLESS = ("revive", "unstuck")        # a GM may use these on their own characters
+HARMLESS = ("revive", "unstuck")        # a GM may use these on the characters of an account of their own level too
 
 
 class Refused(Exception):
@@ -214,7 +214,7 @@ class Access:
         return action in KINDS and level >= self.levels[KINDS[action]]
 
     def check(self, who, db, realm, body):
-        """Refuse an action above the GM's level, or on an account of the same level or higher."""
+        """Refuse an action above the GM's level, or on an account of a higher level; of the same level, only help."""
         _name, level, account = who
         action = str(body.get("action") or "")
         if not self.may(level, action):
@@ -236,13 +236,12 @@ class Access:
         if not rows:
             raise Refused("Unknown player.", 404)
         target = int(rows[0][0])
-        if target == account and action in HARMLESS:
-            return
         # The level itself, banned or not: a banned administrator is still not a moderator's to unban.
         access = self.query("SELECT IFNULL(MAX(gmlevel), 0) FROM %s.account_access WHERE id = %d AND RealmID IN (-1, %d)"
                             % (db["auth"], target, int(realm)))
-        if target == account or int(access[0][0] if access else 0) >= level:
-            raise Refused("You cannot act on an account of your own level or higher.")
+        theirs = int(access[0][0] if access else 0)
+        if theirs > level or (action not in HARMLESS and (target == account or theirs == level)):
+            raise Refused("You cannot do this to an account of your own level or higher.")
 
 
 # ---- what a visitor's armory shows: chosen key by key, so that a new one stays private until it is listed

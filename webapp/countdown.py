@@ -1,7 +1,8 @@
 """Restart or stop a realm after a countdown announced in the game, which can be cancelled until its end.
 
 The stop command leaves only at the end of the countdown: sent earlier, the core would add its own alerts. One program
-starts the world again after a restart: the launcher or a service, or this dashboard when dashboard.json says so.
+starts the world again after a restart: the launcher or a service or, when dashboard.json says so and none of them did
+within a minute, this dashboard.
 """
 import threading
 import time
@@ -40,9 +41,9 @@ class Countdown:
     """One realm's. `console(line)` runs a command of the world, `world()` gives its process id (0 when it is gone),
     `start()` starts it again and gives (done, text), None when another program does; `note(done, text)` writes the journal."""
 
-    def __init__(self, realm, console, world, start, note, clock=time.time):
+    def __init__(self, realm, console, world, start, note, clock=time.time, patience=60):
         self.realm, self.console, self.world, self.start_world, self.note = realm, console, world, start, note
-        self.clock = clock
+        self.clock, self.patience = clock, patience
         self.lock, self.stop = threading.Lock(), threading.Event()
         self.kind, self.phase, self.ends, self.french = None, None, 0, False
 
@@ -122,7 +123,11 @@ class Countdown:
             return
         with self.lock:
             self.phase = "starting"
-        self.note(*self.start_world())
+        # The launcher looks every 20 seconds and goes first: this dashboard is only the fallback.
+        if self._until(self.world, self.patience):
+            self.note(True, "The world is starting again.")
+        else:
+            self.note(*self.start_world())
 
     @staticmethod
     def _until(test, seconds):
