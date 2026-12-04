@@ -45,6 +45,8 @@ const SERVER_WORDS = {
     gmMute: "Mute", gmUnmute: "Unmute", gmMinutes: "minutes", gmReason: "reason", gmSetLevel: "Set level",
     gmGold: "Send gold", gmItem: "Send an item", gmItemId: "item number", gmCount: "count",
     gmBan: "Ban the account", gmDuration: "30m, 12h, 7d, -1 = for ever", gmUnban: "Unban", gmGmLevel: "GM level",
+    gmNewAccount: "New account", gmNewHelp: "For a player of this server. The password stays in this page: only its proof is sent.", gmNewName: "Name: 3 to 16 letters or digits",
+    gmNewPassword: "Password: 8 to 16 letters or digits", gmCreate: "Create the account", gmNewBad: "Write a name of 3 to 16 letters or digits, and a password of 8 to 16 letters or digits, different from the name.",
     gmGmLevels: ["Player", "Moderator", "Game master", "Administrator"],
     gmJournal: "Journal", gmJournalEmpty: "No action yet on this realm.", gmDone: "Done", gmFailed: "Refused",
     gmConfirm: (what, who) => what + " — " + who + "?", gmBanned: "banned", gmMuted: "muted", gmSent: "Sent: ",
@@ -101,6 +103,8 @@ const SERVER_WORDS = {
     gmMute: "Rendre muet", gmUnmute: "Rendre la parole", gmMinutes: "minutes", gmReason: "raison", gmSetLevel: "Fixer le niveau",
     gmGold: "Envoyer de l'or", gmItem: "Envoyer un objet", gmItemId: "numéro d'objet", gmCount: "nombre",
     gmBan: "Bannir le compte", gmDuration: "30m, 12h, 7d, -1 = définitif", gmUnban: "Débannir", gmGmLevel: "Niveau MJ",
+    gmNewAccount: "Nouveau compte", gmNewHelp: "Pour un joueur de ce serveur. Le mot de passe reste dans cette page : seule sa preuve est envoyée.", gmNewName: "Nom : 3 à 16 lettres ou chiffres",
+    gmNewPassword: "Mot de passe : 8 à 16 lettres ou chiffres", gmCreate: "Créer le compte", gmNewBad: "Écris un nom de 3 à 16 lettres ou chiffres, et un mot de passe de 8 à 16 lettres ou chiffres, différent du nom.",
     gmGmLevels: ["Joueur", "Modérateur", "Maître de jeu", "Administrateur"],
     gmJournal: "Journal", gmJournalEmpty: "Aucune action sur ce royaume pour l'instant.", gmDone: "Fait", gmFailed: "Refusé",
     gmConfirm: (what, who) => what + " — " + who + " ?", gmBanned: "banni", gmMuted: "muet", gmSent: "Envoyé : ",
@@ -275,6 +279,44 @@ document.addEventListener("click", async event => {
   out.textContent = (result.ok ? SW().gmDone : SW().gmFailed) + " · " + (result.answer || result.error || "");
 });
 
+/* ---------------- the game's passwords: what the server keeps instead of them ---------------- */
+function sha1Bytes(bytes) {
+  const size = ((bytes.length + 8 >> 6) + 1) * 64, data = new Uint8Array(size), view = new DataView(data.buffer), w = new Int32Array(80);
+  data.set(bytes); data[bytes.length] = 0x80; view.setUint32(size - 4, bytes.length * 8);
+  const h = [0x67452301, 0xEFCDAB89 | 0, 0x98BADCFE | 0, 0x10325476, 0xC3D2E1F0 | 0], turn = (x, n) => x << n | x >>> 32 - n;
+  for (let at = 0; at < size; at += 64) {
+    for (let i = 0; i < 80; i++) w[i] = i < 16 ? view.getInt32(at + i * 4) : turn(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let [a, b, c, d, e] = h;
+    for (let i = 0; i < 80; i++) {
+      const f = i < 20 ? (b & c | ~b & d) + 0x5A827999 : i < 40 ? (b ^ c ^ d) + 0x6ED9EBA1 : i < 60 ? (b & c | b & d | c & d) + 0x8F1BBCDC : (b ^ c ^ d) + 0xCA62C1D6;
+      const next = turn(a, 5) + f + e + w[i] | 0;
+      e = d; d = c; c = turn(b, 30); b = a; a = next;
+    }
+    h[0] = h[0] + a | 0; h[1] = h[1] + b | 0; h[2] = h[2] + c | 0; h[3] = h[3] + d | 0; h[4] = h[4] + e | 0;
+  }
+  const out = new Uint8Array(20), write = new DataView(out.buffer);
+  h.forEach((value, i) => write.setInt32(i * 4, value));
+  return out;
+}
+const hexOf = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+const textBytes = text => new TextEncoder().encode(text);
+const sha1Hex = text => hexOf(sha1Bytes(textBytes(text)));
+const SRP_N = BigInt("0x894B645E89E1535BBDAD5B8B290650530801B18EBFBF5E8FAB3C82872A3E9BB7");
+function powMod(base, exponent) {
+  let out = 1n; base %= SRP_N;
+  for (; exponent > 0n; exponent >>= 1n) { if (exponent & 1n) out = out * base % SRP_N; base = base * base % SRP_N; }
+  return out;
+}
+const hex64 = value => value.toString(16).padStart(64, "0");
+// The game puts only the letters a to z in capitals.
+const gameUpper = text => text.replace(/[a-z]/g, c => c.toUpperCase());
+function srpX(name, password, salt) {
+  const inner = sha1Bytes(textBytes(name + ":" + gameUpper(password))), salted = new Uint8Array(salt.length / 2 + 20);
+  for (let i = 0; i < salt.length / 2; i++) salted[i] = parseInt(salt.substr(i * 2, 2), 16);
+  salted.set(inner, salt.length / 2);
+  return BigInt("0x" + hexOf(sha1Bytes(salted).reverse()));
+}
+
 /* ------------------------------------------------------------- game master ---- */
 let GMDATA = null, GM_PICK = null, GM_FILTER = "";
 
@@ -320,6 +362,22 @@ function gmTicketsHtml() {
       : '<p class="empty">' + esc(words.gmNoTicket) + "</p>") + '<p class="gm-result" id="gmTicketResult"></p></section>';
 }
 
+function gmAccountHtml() {
+  const words = SW(), most = typeof ME === "object" ? ME.level : 4;         // the shared page: below one's own level
+  const field = (id, label) => '<input id="' + id + '" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="' + esc(label) + '" aria-label="' + esc(label) + '">';
+  return '<section class="card gm-account"><h2>' + esc(words.gmNewAccount) + ' <span class="sub">' + esc(words.gmNewHelp) + '</span></h2><div class="gm-row">' +
+    field("gmNewName", words.gmNewName) + field("gmNewPassword", words.gmNewPassword) + '<select id="gmNewLevel" aria-label="' + esc(words.gmGmLevel) + '">' +
+    words.gmGmLevels.slice(0, most).map((label, i) => '<option value="' + i + '"' + (i ? "" : " selected") + ">" + esc(label) + "</option>").join("") +
+    '</select><button class="btn" type="button" data-gm="newaccount">' + esc(words.gmCreate) + '</button></div><p class="gm-result" id="gmAccountResult" role="status"></p></section>';
+}
+// The account's name and what the game keeps for its password, or null.
+function gmNewAccount(name, password) {
+  name = gameUpper(name.trim());
+  if (!/^[A-Z0-9]{3,16}$/.test(name) || !/^[A-Za-z0-9]{8,16}$/.test(password) || gameUpper(password) === name) return null;
+  const salt = hexOf(crypto.getRandomValues(new Uint8Array(32)));
+  return { name: name, salt: salt, verifier: hex64(powMod(7n, srpX(name, password, salt))) };
+}
+
 async function gmPost(body) {
   try {
     const answer = await fetch("/api/gm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -356,7 +414,7 @@ function renderGm() {
       '<div class="gm-buttons"><button class="btn" type="button" data-gm="announce">' + esc(words.gmAnnounce) + '</button>' +
       '<button class="btn" type="button" data-gm="notify">' + esc(words.gmNotify) + '</button>' +
       '<button class="btn" type="button" data-gm="saveall">' + esc(words.gmSave) + '</button><span class="meta">' + esc(words.gmMessageHelp) + "</span></div>" +
-      '<p class="gm-result" id="gmResult"></p></section>' + gmWorldHtml() + gmTicketsHtml() +
+      '<p class="gm-result" id="gmResult"></p></section>' + gmWorldHtml() + gmTicketsHtml() + gmAccountHtml() +
     '<div class="grid wide"><section class="card"><h2>' + esc(words.gmPlayers) + ' <span class="sub">' + esc(words.gmPlayersHelp) + "</span></h2>" +
       '<input class="gm-filter" id="gmFilter" type="search" placeholder="' + esc(words.gmFilter) + '" value="' + esc(GM_FILTER) + '">' +
       (rows ? '<div class="scroll"><table class="gm-table"><thead><tr><th>' + esc(words.gmName) + '</th><th class="r">' + esc(words.gmLevel) +
@@ -425,6 +483,11 @@ document.addEventListener("click", async event => {
   if (action === "ban") { body.duration = value("gmBanDuration"); body.reason = value("gmBanReason"); }
   if (action === "gmlevel") body.level = value("gmLevelGm");
   const ticket = button.closest("[data-ticket]"), world = ["restart", "stop", "cancelstop"].includes(action);
+  if (action === "newaccount") {
+    const made = gmNewAccount(value("gmNewName"), value("gmNewPassword")), said = document.getElementById("gmAccountResult");
+    if (!made) { said.className = "gm-result bad"; said.textContent = words.gmNewBad; return; }
+    Object.assign(body, made, { level: Number(value("gmNewLevel")), guid: undefined, account: undefined });
+  }
   let about = pick.name || "";
   if (ticket) {
     body.ticket = Number(ticket.dataset.ticket);
@@ -433,7 +496,7 @@ document.addEventListener("click", async event => {
   }
   if (world) { body.minutes = Number(value("gmDelay") || 0); body.lang = lang; about = words.gmDelay(body.minutes); }
   if (GM_CONFIRM.includes(action) && !(await gmAsk(words.gmConfirm(button.textContent, about)))) return;
-  const out = document.getElementById(world ? "gmWorldResult" : ticket ? "gmTicketResult" : ["announce", "notify", "saveall"].includes(action) ? "gmResult" : "gmPickResult");
+  const out = document.getElementById(action === "newaccount" ? "gmAccountResult" : world ? "gmWorldResult" : ticket ? "gmTicketResult" : ["announce", "notify", "saveall"].includes(action) ? "gmResult" : "gmPickResult");
   out.className = "gm-result";
   out.textContent = "…";
   button.disabled = true;
@@ -441,6 +504,7 @@ document.addEventListener("click", async event => {
   button.disabled = false;
   out.className = "gm-result " + (result.ok ? "ok" : "bad");
   out.textContent = (result.ok ? words.gmDone : words.gmFailed) + " · " + (result.answer || result.error || "");
+  if (action === "newaccount" && !result.ok) return;                       // what was written stays, to be put right
   const keep = out.textContent, keepClass = out.className, keepId = out.id;
   await loadGm();
   const again = document.getElementById(keepId);

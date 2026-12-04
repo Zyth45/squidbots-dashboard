@@ -74,7 +74,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import access, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
+from webapp import access, accounts, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
 
 
 def find_config_dir():
@@ -1132,6 +1132,7 @@ MONITOR = monitor.Monitor(REALMS, ROOT, lambda key: live_count(context(key)),
                           live=lambda key: context(key).vivant.live_figures(),
                           refresh=lambda: refresh_realms())
 GM = gm.Gm(ROOT, mysql, os.path.join(HERE, "data", "gm-actions.jsonl"))
+ACCOUNTS = accounts.Accounts(mysql, lambda: [ra.account(ROOT)[0], "LOCAL", "AHBOT%", "RNDBOT%"] + [ctx.bot_like for ctx in CONTEXTS])
 # The server's settings belong to the launcher, which builds every .conf file again at each start: the dashboard
 # only reads them, unless dashboard.json asks for its own Settings page (a server run without the launcher).
 CONFIG_EDIT = SETTINGS.get("settingsPage") is True
@@ -1787,7 +1788,18 @@ def world_action(ctx, body, by=None):
     return {"ok": ok, "command": action, "answer": answer}
 
 
+def account_action(ctx, body, by=None):
+    try:
+        ok, what, answer = ACCOUNTS.create(ctx.db["auth"], lambda line: ra.command(ROOT, MONITOR._ra_port(ctx.realm), line, timeout=12), body)
+    except ra.RaError as error:
+        ok, what, answer = False, "account create", str(error)
+    GM.write(ctx.realm.key, "newaccount", what, ok, answer, by)
+    return {"ok": ok, "command": what, "answer": answer}
+
+
 def gm_run(ctx, body, by=None):
+    if body.get("action") == "newaccount":
+        return account_action(ctx, body, by)
     if body.get("action") in ("restart", "stop", "cancelstop"):
         return world_action(ctx, body, by)
     return GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=by)

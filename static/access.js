@@ -28,42 +28,9 @@ async function accessPost(path, body) {
   } catch (error) { return { error: XW().failed }; }
 }
 
-/* ---------------- the proof ---------------- */
-function sha1Bytes(bytes) {
-  const size = ((bytes.length + 8 >> 6) + 1) * 64, data = new Uint8Array(size), view = new DataView(data.buffer), w = new Int32Array(80);
-  data.set(bytes); data[bytes.length] = 0x80; view.setUint32(size - 4, bytes.length * 8);
-  const h = [0x67452301, 0xEFCDAB89 | 0, 0x98BADCFE | 0, 0x10325476, 0xC3D2E1F0 | 0], turn = (x, n) => x << n | x >>> 32 - n;
-  for (let at = 0; at < size; at += 64) {
-    for (let i = 0; i < 80; i++) w[i] = i < 16 ? view.getInt32(at + i * 4) : turn(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
-    let [a, b, c, d, e] = h;
-    for (let i = 0; i < 80; i++) {
-      const f = i < 20 ? (b & c | ~b & d) + 0x5A827999 : i < 40 ? (b ^ c ^ d) + 0x6ED9EBA1 : i < 60 ? (b & c | b & d | c & d) + 0x8F1BBCDC : (b ^ c ^ d) + 0xCA62C1D6;
-      const next = turn(a, 5) + f + e + w[i] | 0;
-      e = d; d = c; c = turn(b, 30); b = a; a = next;
-    }
-    h[0] = h[0] + a | 0; h[1] = h[1] + b | 0; h[2] = h[2] + c | 0; h[3] = h[3] + d | 0; h[4] = h[4] + e | 0;
-  }
-  const out = new Uint8Array(20), write = new DataView(out.buffer);
-  h.forEach((value, i) => write.setInt32(i * 4, value));
-  return out;
-}
-const hexOf = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-const textBytes = text => new TextEncoder().encode(text);
-const sha1Hex = text => hexOf(sha1Bytes(textBytes(text)));
-const SRP_N = BigInt("0x894B645E89E1535BBDAD5B8B290650530801B18EBFBF5E8FAB3C82872A3E9BB7");
-function powMod(base, exponent) {
-  let out = 1n; base %= SRP_N;
-  for (; exponent > 0n; exponent >>= 1n) { if (exponent & 1n) out = out * base % SRP_N; base = base * base % SRP_N; }
-  return out;
-}
-const hex64 = value => value.toString(16).padStart(64, "0");
-// The game puts only the letters a to z in capitals.
-const gameUpper = text => text.replace(/[a-z]/g, c => c.toUpperCase());
+/* ---------------- the proof (its arithmetic is in server.js) ---------------- */
 function srpProof(name, password, salt, B) {
-  const inner = sha1Bytes(textBytes(name + ":" + gameUpper(password))), salted = new Uint8Array(salt.length / 2 + 20);
-  for (let i = 0; i < salt.length / 2; i++) salted[i] = parseInt(salt.substr(i * 2, 2), 16);
-  salted.set(inner, salt.length / 2);
-  const x = BigInt("0x" + hexOf(sha1Bytes(salted).reverse())), a = BigInt("0x" + hexOf(crypto.getRandomValues(new Uint8Array(32))));
+  const x = srpX(name, password, salt), a = BigInt("0x" + hexOf(crypto.getRandomValues(new Uint8Array(32))));
   const A = hex64(powMod(7n, a)), u = BigInt("0x" + sha1Hex(A + B));
   const base = ((BigInt("0x" + B) - 3n * powMod(7n, x)) % SRP_N + SRP_N) % SRP_N;
   return { A: A, proof: sha1Hex(name + ":" + A + ":" + B + ":" + hex64(powMod(base, a + u * x))) };
@@ -143,6 +110,7 @@ function trimGm() {
   for (const button of host.querySelectorAll("[data-gm]")) if (!ME.may.includes(button.dataset.gm)) button.remove();
   for (const row of host.querySelectorAll(".gm-row")) if (!row.querySelector("[data-gm]")) row.remove();
   if (!ME.may.includes("restart")) for (const card of host.querySelectorAll(".gm-world")) card.remove();
+  if (!ME.may.includes("newaccount")) for (const card of host.querySelectorAll(".gm-account")) card.remove();
   if (host.querySelector(".gm-console")) host.insertAdjacentHTML("beforeend", '<section class="card"><h2>' + esc(words.soonTitle) + "</h2><ul>" + words.soon.map(s => "<li>" + esc(s) + "</li>").join("") + "</ul></section>");
 }
 

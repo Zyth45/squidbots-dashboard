@@ -31,8 +31,8 @@ LEVEL_FOR = 10              # the account's level is read again this often: a de
 KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revive": "moderate", "unstuck": "moderate",
          "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
          "money": "gifts", "items": "gifts", "ticketanswer": "moderate", "ticketnote": "moderate", "ticketclose": "moderate",
-         "restart": "world", "stop": "world", "cancelstop": "world"}
-LEVELS = {"moderate": 2, "power": 3, "gifts": 3, "world": 3}
+         "restart": "world", "stop": "world", "cancelstop": "world", "newaccount": "accounts"}
+LEVELS = {"moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 3}
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")
 ON_AN_ACCOUNT = ("ban", "unban")
 HARMLESS = ("revive", "unstuck")        # a GM may use these on the characters of an account of their own level too
@@ -65,7 +65,7 @@ def levels(settings):
     """The level each kind of action asks for: 2 or 3, never less, whatever dashboard.json says."""
     out = dict(LEVELS)
     for kind in out:
-        if kind != "world" and settings.get(kind) in (2, 3):         # the world itself: administrators only
+        if kind not in ("world", "accounts") and settings.get(kind) in (2, 3):         # these two: administrators only
             out[kind] = settings[kind]
     return out
 
@@ -219,6 +219,10 @@ class Access:
         action = str(body.get("action") or "")
         if not self.may(level, action):
             raise Refused("Your GM level does not allow this.")
+        if action == "newaccount":
+            asked = body.get("level")
+            if not isinstance(asked, int) or asked >= level:         # an administrator is made on the server's own PC only
+                raise Refused("You can only create accounts of a lower level than yours.")
         if action in ON_A_PLAYER:
             guid = str(body.get("guid") or "")
             if not re.match(r"^[0-9]{1,10}$", guid):

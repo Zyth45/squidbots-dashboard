@@ -150,7 +150,7 @@ class AccessTest(unittest.TestCase):
         self.refused(lambda: check(chef, action="kick", guid=99), 404)
 
     def test_levels_in_settings(self):
-        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"moderate": 3, "power": 3, "gifts": 3, "world": 3})
+        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"moderate": 3, "power": 3, "gifts": 3, "world": 3, "accounts": 3})
 
     def test_home(self):
         for address, home in (("127.0.0.1", True), ("10.0.0.4", True), ("100.64.1.2", True), ("::ffff:10.0.0.4", True),
