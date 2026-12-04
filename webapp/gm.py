@@ -70,18 +70,7 @@ def _ticket(body):
     return _int(body.get("ticket"), 1, 2 ** 32 - 1, "ticket number")
 
 
-def _answer(body):
-    """The commands of an answer: its lines, then the ticket marked as done, which shows the answer to the player."""
-    lines = [ra.clean(line) for line in str(body.get("text") or "").splitlines() if ra.clean(line)]
-    if not lines:
-        raise GmError("Write the answer.")
-    if len(lines) > 10 or sum(map(len, lines)) > 1000:
-        raise GmError("The answer is 10 lines and 1000 characters at most.")
-    number = _ticket(body)
-    return [".ticket response appendln %d %s" % (number, line) for line in lines] + [".ticket complete %d" % number]
-
-
-# What the console gets, `body` being the request: one command line, or a list of them sent one after the other.
+# What the console gets, `body` being the request.
 def _command(action, body):
     target = lambda: _guid(body.get("guid"))  # noqa: E731
     if action == "announce":
@@ -132,17 +121,17 @@ def _command(action, body):
             raise GmError("The auction house bot can update, reload or empty.")
         return ".ahbot " + what
     if action == "ticketanswer":
-        return _answer(body)
+        return "support reply %d %s" % (_ticket(body), _text(body.get("text"), 1000, "answer"))      # one line: the console's
     if action == "ticketnote":
-        return ".ticket comment %d %s" % (_ticket(body), _text(body.get("text"), 200, "note"))
+        return "support note %d %s" % (_ticket(body), _text(body.get("text"), 255, "note"))
     if action == "ticketclose":
-        return ".ticket close %d" % _ticket(body)
+        return "support close %d" % _ticket(body)
     raise GmError("Unknown action.")
 
 
 ACTIONS = ("announce", "notify", "saveall", "kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items",
            "ban", "unban", "gmlevel", "ahbot", "ticketanswer", "ticketnote", "ticketclose")
-REFUSED = re.compile(r"(not found|no such|incorrect|wrong|syntax|unknown|does not exist|doesn't exist|can't|cannot)", re.I)
+REFUSED = re.compile(r"(not found|no such|^no open|incorrect|wrong|syntax|unknown|does not exist|doesn't exist|can't|cannot)", re.I)
 
 
 class Gm:
@@ -171,31 +160,37 @@ class Gm:
                 "tickets": self.tickets(ctx), "journal": self.recent(ctx.realm.key)}
 
     def tickets(self, ctx):
-        """The players' open tickets, oldest first. Texts come as hexadecimal: they may hold tabs and line breaks."""
-        rows = self.query(
-            "SELECT t.id, HEX(t.name), HEX(t.description), t.createTime, t.completed, HEX(t.response), HEX(t.comment), "
-            "IFNULL(c.online, 0), IFNULL(c.zone, 0) FROM {c}.gm_ticket t LEFT JOIN {c}.characters c ON c.guid = t.playerGuid "
-            "WHERE t.type = 0 AND t.closedBy = 0 ORDER BY t.completed, t.createTime LIMIT 50".format(c=ctx.db["characters"]))
+        """The players' open tickets (the CoA client's help window), oldest first, with their messages. Texts come as
+        hexadecimal: they may hold tabs and line breaks. No table: a core without that window has no ticket."""
         text = lambda value: bytes.fromhex(value).decode("utf-8", "replace").strip()  # noqa: E731
-        return [{"id": int(i), "name": text(name), "text": text(body), "at": int(at), "answered": done == "1", "answer": text(answer),
-                 "note": text(note), "online": online == "1", "zone": int(zone)}
-                for i, name, body, at, done, answer, note, online, zone in rows]
+        db = ctx.db["characters"]
+        if not self.query("SELECT 1 FROM information_schema.tables WHERE table_schema = '%s' AND table_name = 'ascension_player_ticket'" % db):
+            return []
+        rows = self.query(
+            "SELECT t.id, HEX(t.creator), HEX(t.title), t.status, t.created, IFNULL(c.online, 0), IFNULL(c.zone, 0) "
+            "FROM {c}.ascension_player_ticket t LEFT JOIN {c}.characters c ON c.guid = t.creator_guid "
+            "WHERE t.status <> 2 ORDER BY t.status = 3, t.created LIMIT 50".format(c=db))
+        if not rows:
+            return []
+        said = {}
+        for ticket, gm, private, sender, message, at in self.query(
+                "SELECT ticket, from_gm, gm_only, HEX(sender), HEX(message), created FROM %s.ascension_player_ticket_message "
+                "WHERE ticket IN (%s) ORDER BY ticket, id" % (db, ",".join(str(int(r[0])) for r in rows))):
+            said.setdefault(ticket, []).append({"gm": gm == "1", "note": private == "1", "who": text(sender), "text": text(message), "at": int(at)})
+        return [{"id": int(i), "name": text(name), "title": text(title), "answered": status == "3", "at": int(at), "online": online == "1",
+                 "zone": int(zone), "said": said.get(i, [])} for i, name, title, status, at, online, zone in rows]
 
     def run(self, ctx, ra_port, body, by=None):
         action = str(body.get("action") or "")
-        commands = _command(action, body)
-        for command in commands if isinstance(commands, list) else [commands]:
-            try:
-                answer, ok = ra.command(self.root, ra_port, command, timeout=12), True
-            except ra.RaError as error:
-                answer, ok = str(error), False
-            # A refused command answers with the core's own message; the console has no exit code to read. The ticket
-            # commands repeat the ticket, whose words are not the core's: only its first line counts there.
-            said = answer.strip().split("\n")[0] if action.startswith("ticket") else answer
-            if ok and REFUSED.search(said):
-                ok = False
-            if not ok:
-                break
+        command = _command(action, body)
+        try:
+            answer, ok = ra.command(self.root, ra_port, command, timeout=12), True
+        except ra.RaError as error:
+            answer, ok = str(error), False
+        # A refused command answers with the core's own message; the console has no exit code to read. The ticket
+        # commands may repeat the ticket, whose words are not the core's: only their first line counts.
+        if ok and REFUSED.search(answer.strip().split("\n")[0] if action.startswith("ticket") else answer):
+            ok = False
         # The core answers a command it could not run with its help text: kick, for one, needs the player online.
         if answer.startswith("Syntax:"):
             answer = "The server did not run it (is the player online?). " + answer.splitlines()[0]

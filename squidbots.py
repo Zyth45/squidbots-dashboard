@@ -1734,8 +1734,9 @@ COUNTDOWNS = {}
 
 def start_command(ctx):
     """The repack's own start of the CoA realm's world, as the running one was started (with bots or without); None when
-    it is not this dashboard's to start: another realm, a showcase bound to one realm, a server without the repack."""
-    if ctx.realm.key != "coa" or realms.bound(SETTINGS) or not ROOT:
+    it is not this dashboard's to start: no "restartWorld" in dashboard.json (the launcher or a service does it: one
+    program only), another realm, a showcase bound to one realm, a server without the repack."""
+    if SETTINGS.get("restartWorld") is not True or ctx.realm.key != "coa" or realms.bound(SETTINGS) or not ROOT:
         return None
     python = os.path.join(ROOT, "Runtime", "python", "python.exe")
     bots, plain = os.path.join(ROOT, "CoA-Bots", "coa_bots.py"), os.path.join(ROOT, "Scripts", "manage.py")
@@ -1767,14 +1768,17 @@ def world_action(ctx, body, by=None):
                 raise ValueError("There is no countdown to cancel.")
         else:
             command = start_command(ctx)
-            if not command:
-                raise ValueError("This realm is not restarted or stopped from here: use the launcher.")
             if not (COUNTDOWNS.get(key) and COUNTDOWNS[key].state()):
                 def note(done, text, action=action):
                     GM.write(key, action, "server " + ("restart" if action == "restart" else "shutdown"), done, text, by)
+
+                def console(line):
+                    if line.startswith("server "):
+                        MONITOR.asked[key] = time.time()             # a stop asked for is not a crash
+                    return ra.command(ROOT, port, line, timeout=12)
                 COUNTDOWNS[key] = countdown.Countdown(
-                    ctx.realm.name, lambda line: ra.command(ROOT, port, line, timeout=12), lambda: MONITOR.world_pid(ctx.realm),
-                    lambda: start_again(command, os.path.join(HERE, "data", "restart.log")), note)
+                    ctx.realm.name, console, lambda: MONITOR.world_pid(ctx.realm),
+                    command and (lambda: start_again(command, os.path.join(HERE, "data", "restart.log"))), note)
             answer = COUNTDOWNS[key].begin(action, int(body.get("minutes") or 0), body.get("lang") == "fr")
         ok = True
     except (ValueError, ra.RaError) as error:
@@ -1795,7 +1799,10 @@ def gm_overview(ctx):
     for row in data["players"] + data["tickets"]:
         row["zoneName"] = zones.get(row["zone"], "")
     running = COUNTDOWNS.get(ctx.realm.key)
-    data["world"] = {"countdown": running.state() if running else None, "ready": bool(start_command(ctx)), "delays": countdown.DELAYS}
+    data["world"] = {"countdown": running.state() if running else None, "delays": countdown.DELAYS,
+                     "ready": bool(MONITOR.state(ctx.realm.key).get("running") and (os.name != "nt" or MONITOR.world_pid(ctx.realm))),
+                     # who starts the world again: this dashboard, the launcher or a service, or nobody ("restartWorld": "nobody")
+                     "starts": "dashboard" if start_command(ctx) else "nobody" if SETTINGS.get("restartWorld") == "nobody" else "other"}
     return data
 
 

@@ -992,3 +992,4 @@ body.shared { --ahbot: none; }
 .gm-said { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .gm-count { margin: 4px 0 0; font-size: 16px; }
 .gm-count b { color: var(--gold-bright); font-size: 22px; }
+.gm-said.gm { padding-left: 12px; border-left: 2px solid var(--accent); }

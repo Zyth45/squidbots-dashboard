@@ -188,7 +188,7 @@ class CountdownTest(unittest.TestCase):
             sent.append(line)
             if line.startswith("server "):
                 alive[0] = 0
-        one = countdown.Countdown("Realm", console, lambda: alive[0], start, lambda *what: notes.append(what), patience=0)
+        one = countdown.Countdown("Realm", console, lambda: alive[0], start, lambda *what: notes.append(what))
         return countdown, one, sent, notes
 
     def wait(self, one):
@@ -238,13 +238,13 @@ class CountdownTest(unittest.TestCase):
 
 
 class TicketTest(unittest.TestCase):
-    def test_answer_is_one_command_per_line(self):
+    def test_one_line_for_the_console(self):
         from webapp import gm
-        self.assertEqual(gm._command("ticketanswer", {"ticket": 7, "text": "Hello\n\n.server shutdown 1"}),
-                         [".ticket response appendln 7 Hello", ".ticket response appendln 7 .server shutdown 1", ".ticket complete 7"])
+        self.assertEqual(gm._command("ticketanswer", {"ticket": 7, "text": "Hello\nserver shutdown 1"}), "support reply 7 Hello server shutdown 1")
         for body in ({"ticket": "7; x", "text": "a"}, {"ticket": 7, "text": " "}, {"ticket": 7, "text": "x" * 1001}):
             with self.assertRaises(gm.GmError):
                 gm._command("ticketanswer", body)
+        self.assertTrue(gm.REFUSED.search("No open player ticket matches 7."))
 
 
 if __name__ == "__main__":

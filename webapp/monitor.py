@@ -108,6 +108,7 @@ class Monitor:
         self.use_ra = use_ra
         self.live = live        # realm key -> {"tick", "players"} from SquidBot's world.json, when the console gives none
         self.refresh = refresh  # called before each round: finds the realms the launcher created since the start
+        self.asked = {}          # realm: when a GM asked to stop or restart it
         self.lock = threading.Lock()
         self.cpu = procinfo.CpuMeter()
         self.tracks = {r.key: Track(r.file("perf.json")) for r in realms}
@@ -243,7 +244,7 @@ class Monitor:
                 # The launcher forgets a realm's pid (.state.json) when it stops it: a world gone while its pid is
                 # still recorded stopped on its own, a crash even when the core wrote no report (a heap fault, say).
                 gone = (not state.get("running") and realm.key != "coa" and before.get("pid")
-                        and realm.pid() == before.get("pid"))
+                        and realm.pid() == before.get("pid") and time.time() - self.asked.get(realm.key, 0) > 900)
                 track.event("start" if state.get("running") else "down" if gone else "stop")
                 changed.add(realm.key)
             with self.lock:

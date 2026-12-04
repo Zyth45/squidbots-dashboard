@@ -1,7 +1,7 @@
 """Restart or stop a realm after a countdown announced in the game, which can be cancelled until its end.
 
-The stop command leaves only at the end of the countdown: sent earlier, the core would add its own alerts. After a
-restart the world is started again here, unless the launcher or a service did it first.
+The stop command leaves only at the end of the countdown: sent earlier, the core would add its own alerts. One program
+starts the world again after a restart: the launcher or a service, or this dashboard when dashboard.json says so.
 """
 import threading
 import time
@@ -38,11 +38,11 @@ def cancelled(kind, realm, french):
 
 class Countdown:
     """One realm's. `console(line)` runs a command of the world, `world()` gives its process id (0 when it is gone),
-    `start()` starts it again and gives (done, text), `note(done, text)` writes the journal."""
+    `start()` starts it again and gives (done, text), None when another program does; `note(done, text)` writes the journal."""
 
-    def __init__(self, realm, console, world, start, note, clock=time.time, patience=30):
+    def __init__(self, realm, console, world, start, note, clock=time.time):
         self.realm, self.console, self.world, self.start_world, self.note = realm, console, world, start, note
-        self.clock, self.patience = clock, patience
+        self.clock = clock
         self.lock, self.stop = threading.Lock(), threading.Event()
         self.kind, self.phase, self.ends, self.french = None, None, 0, False
 
@@ -117,14 +117,11 @@ class Countdown:
         if not self._until(lambda: self.world() != before, 600):
             self.note(False, "The world is still running 10 minutes after the command.")
             return
-        if not restart:
-            self.note(True, "The world is stopped.")
+        if not restart or not self.start_world:
+            self.note(True, "The world is stopped." + (" It is not this dashboard that starts it again." if restart else ""))
             return
         with self.lock:
             self.phase = "starting"
-        if self._until(self.world, self.patience):              # the launcher or a service started it
-            self.note(True, "The world is starting again.")
-            return
         self.note(*self.start_world())
 
     @staticmethod

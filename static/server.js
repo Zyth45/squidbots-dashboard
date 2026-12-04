@@ -50,11 +50,13 @@ const SERVER_WORDS = {
     gmConfirm: (what, who) => what + " — " + who + "?", gmBanned: "banned", gmMuted: "muted", gmSent: "Sent: ",
     gmOffTools: "The GM tools are turned off in dashboard.json (gmTools).",
     gmTickets: "Tickets", gmTicketsHelp: "Players' requests from the game's help window.", gmNoTicket: "No open ticket.",
-    gmAnswer: "Answer to the player", gmSendAnswer: "Answer and mark as done", gmCloseTicket: "Close", gmNote: "Note between game masters",
-    gmSaveNote: "Save the note", gmAnswered: "answered", gmGivenAnswer: "Answer:",
+    gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
+    gmSaveNote: "Add the note", gmAnswered: "answered", gmIsNote: "note",
     gmWorld: "Restart or stop the world", gmWorldHelp: "Every player is warned in the game until the end. You can cancel during the countdown.",
     gmRestart: "Restart", gmStop: "Stop", gmCancelStop: "Cancel", gmIn: "In", gmDelay: m => (m ? m + " min" : "10 seconds"),
-    gmWorldNo: "Available while this realm runs, for the server's main realm. The launcher handles the other realms.",
+    gmWorldNo: "Available while this realm runs.", gmStarts: { dashboard: "After a restart, this dashboard starts the world again.",
+      other: "After a restart, the launcher or the server's own service starts the world again, not this dashboard.",
+      nobody: "On this server, nothing starts the world again: after a restart too, you have to start it yourself." },
     gmCounting: { restart: "Restart in", stop: "Stop in" }, gmStopping: "The world is stopping…", gmStarting: "The world is starting again…",
   },
   fr: {
@@ -104,11 +106,13 @@ const SERVER_WORDS = {
     gmConfirm: (what, who) => what + " — " + who + " ?", gmBanned: "banni", gmMuted: "muet", gmSent: "Envoyé : ",
     gmOffTools: "Les outils MJ sont coupés dans dashboard.json (gmTools).",
     gmTickets: "Tickets", gmTicketsHelp: "Les demandes des joueurs, envoyées par la fenêtre d'aide du jeu.", gmNoTicket: "Aucun ticket ouvert.",
-    gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre et marquer comme traité", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
-    gmSaveNote: "Enregistrer la note", gmAnswered: "répondu", gmGivenAnswer: "Réponse :",
+    gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
+    gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmIsNote: "note",
     gmWorld: "Redémarrer ou arrêter le monde", gmWorldHelp: "Les joueurs sont prévenus en jeu jusqu'à la fin. On peut annuler pendant le compte à rebours.",
     gmRestart: "Redémarrer", gmStop: "Arrêter", gmCancelStop: "Annuler", gmIn: "Dans", gmDelay: m => (m ? m + " min" : "10 secondes"),
-    gmWorldNo: "Disponible quand ce royaume tourne, pour le royaume principal du serveur. Le launcher s'occupe des autres royaumes.",
+    gmWorldNo: "Disponible quand ce royaume tourne.", gmStarts: { dashboard: "Après un redémarrage, ce dashboard relance le monde.",
+      other: "Après un redémarrage, c'est le launcher ou le service du serveur qui relance le monde, pas ce dashboard.",
+      nobody: "Sur ce serveur, rien ne relance le monde : même après un redémarrage, il faut le relancer soi-même." },
     gmCounting: { restart: "Redémarrage dans", stop: "Arrêt dans" }, gmStopping: "Le monde s'arrête…", gmStarting: "Le monde redémarre…",
   },
 };
@@ -283,7 +287,8 @@ async function loadGm() {
 function gmBusy() {
   const host = document.getElementById("gmPage");
   return !!document.querySelector("dialog[open]") || !!host.querySelector("input:focus, textarea:focus, select:focus") ||
-    [...host.querySelectorAll("textarea, input")].some(field => field.value !== field.defaultValue);
+    [...host.querySelectorAll("textarea, input")].some(field => field.value !== field.defaultValue) ||
+    [...host.querySelectorAll("select")].some(list => !list.options[list.selectedIndex].defaultSelected);
 }
 const gmLeft = () => { const s = Math.max(0, Math.round((GMDATA.world.ends - Date.now()) / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 setInterval(() => {
@@ -297,7 +302,7 @@ function gmWorldHtml() {
     ? '<p class="gm-count">' + esc(words.gmCounting[count.kind]) + ' <b class="num" id="gmLeft">' + gmLeft() + '</b></p><div class="gm-row"><button class="btn" type="button" data-gm="cancelstop">' + esc(words.gmCancelStop) + "</button></div>"
     : count ? '<p class="gm-count">' + esc(count.phase === "starting" ? words.gmStarting : words.gmStopping) + "</p>"
     : !world.ready ? '<p class="meta">' + esc(words.gmWorldNo) + "</p>"
-    : '<p class="meta">' + esc(words.gmWorldHelp) + '</p><div class="gm-row"><label class="gm-what" for="gmDelay">' + esc(words.gmIn) + '</label><select id="gmDelay">' +
+    : '<p class="meta">' + esc(words.gmWorldHelp + " " + words.gmStarts[world.starts]) + '</p><div class="gm-row"><label class="gm-what" for="gmDelay">' + esc(words.gmIn) + '</label><select id="gmDelay">' +
       world.delays.map(m => '<option value="' + m + '"' + (m === 5 ? " selected" : "") + ">" + esc(words.gmDelay(m)) + "</option>").join("") +
       '</select><button class="btn" type="button" data-gm="restart">' + esc(words.gmRestart) + '</button><button class="btn" type="button" data-gm="stop">' + esc(words.gmStop) + "</button></div>";
   return '<section class="card gm-world"><h2>' + esc(words.gmWorld) + "</h2>" + body + '<p class="gm-result" id="gmWorldResult"></p></section>';
@@ -306,12 +311,11 @@ function gmWorldHtml() {
 function gmTicketsHtml() {
   const words = SW(), tickets = GMDATA.tickets || [];
   return '<section class="card gm-tickets"><h2>' + esc(words.gmTickets) + (tickets.length ? " (" + tickets.length + ")" : "") + ' <span class="sub">' + esc(words.gmTicketsHelp) + "</span></h2>" +
-    (tickets.length ? "<ul>" + tickets.map(t => '<li data-ticket="' + t.id + '"><div><b>#' + t.id + " " + esc(t.name) + "</b> " + (t.answered ? '<span class="tag">' + esc(words.gmAnswered) + "</span> " : "") +
-      '<span class="meta">' + esc([t.online ? words.gmNow : "", t.zoneName, when(t.at)].filter(Boolean).join(" · ")) + '</span></div><p class="gm-said">' + esc(t.text) + "</p>" +
-      (t.answer ? '<p class="gm-said"><b>' + esc(words.gmGivenAnswer) + "</b> " + esc(t.answer) + "</p>" : "") +
+    (tickets.length ? "<ul>" + tickets.map(t => '<li data-ticket="' + t.id + '"><div><b>#' + t.id + " " + esc(t.title) + "</b> " + (t.answered ? '<span class="tag">' + esc(words.gmAnswered) + "</span> " : "") +
+      '<span class="meta">' + esc([t.name, t.online ? words.gmNow : "", t.zoneName, when(t.at)].filter(Boolean).join(" · ")) + '</span></div>' + t.said.map(m => '<p class="gm-said' + (m.gm ? " gm" : "") + '"><b>' + esc(m.who) + "</b>" + (m.note ? ' <span class="tag">' + esc(words.gmIsNote) + "</span>" : "") + " " + esc(m.text) + "</p>").join("") +
       '<textarea data-field="answer" rows="2" maxlength="1000" aria-label="' + esc(words.gmAnswer) + '" placeholder="' + esc(words.gmAnswer) + '"></textarea>' +
       '<div class="gm-row"><button class="btn small" type="button" data-gm="ticketanswer">' + esc(words.gmSendAnswer) + '</button><button class="btn small" type="button" data-gm="ticketclose">' + esc(words.gmCloseTicket) + "</button></div>" +
-      '<div class="gm-row"><input type="text" data-field="note" maxlength="200" aria-label="' + esc(words.gmNote) + '" placeholder="' + esc(words.gmNote) + '" value="' + esc(t.note) + '">' +
+      '<div class="gm-row"><input type="text" data-field="note" maxlength="255" aria-label="' + esc(words.gmNote) + '" placeholder="' + esc(words.gmNote) + '">' +
       '<button class="btn small" type="button" data-gm="ticketnote">' + esc(words.gmSaveNote) + "</button></div></li>").join("") + "</ul>"
       : '<p class="empty">' + esc(words.gmNoTicket) + "</p>") + '<p class="gm-result" id="gmTicketResult"></p></section>';
 }
