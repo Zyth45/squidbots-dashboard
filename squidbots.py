@@ -2395,12 +2395,15 @@ if __name__ == "__main__":
         except OSError as error:                 # port taken or refused: the dashboard itself still runs
             print("Local network page not started on %s:%d: %s" % (LAN_LISTEN, LAN_PORT, error), flush=True)
     if ACCESS_SETTINGS.get("port"):
-        try:
-            shared = http.server.ThreadingHTTPServer((ACCESS_SETTINGS.get("listen") or "127.0.0.1", int(ACCESS_SETTINGS["port"])), SharedHandler)
-            threading.Thread(target=shared.serve_forever, daemon=True).start()
-            print("Shared page (visitors and game masters): port %d" % int(ACCESS_SETTINGS["port"]), flush=True)
-        except OSError as error:
-            print("Shared page not started: %s" % error, flush=True)
+        # "listen": one address or several. One that is not there (a changed local address) does not stop the others.
+        listen = ACCESS_SETTINGS.get("listen") or "127.0.0.1"
+        for address in listen if isinstance(listen, list) else [listen]:
+            try:
+                shared = http.server.ThreadingHTTPServer((address, int(ACCESS_SETTINGS["port"])), SharedHandler)
+                threading.Thread(target=shared.serve_forever, daemon=True).start()
+                print("Shared page (visitors and game masters): %s:%d" % (address, int(ACCESS_SETTINGS["port"])), flush=True)
+            except OSError as error:
+                print("Shared page not started on %s: %s" % (address, error), flush=True)
     try:
         server.serve_forever()
     finally:
