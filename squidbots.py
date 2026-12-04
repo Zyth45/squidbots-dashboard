@@ -74,7 +74,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import access, altrp, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
+from webapp import access, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
 
 
 def find_config_dir():
@@ -1729,6 +1729,76 @@ def armory_answer(ctx, path, query):
         return 503, {"error": text if text.startswith("The database") else "The game database did not answer: " + text}
 
 
+COUNTDOWNS = {}
+
+
+def start_command(ctx):
+    """The repack's own start of the CoA realm's world, as the running one was started (with bots or without); None when
+    it is not this dashboard's to start: another realm, a showcase bound to one realm, a server without the repack."""
+    if ctx.realm.key != "coa" or realms.bound(SETTINGS) or not ROOT:
+        return None
+    python = os.path.join(ROOT, "Runtime", "python", "python.exe")
+    bots, plain = os.path.join(ROOT, "CoA-Bots", "coa_bots.py"), os.path.join(ROOT, "Scripts", "manage.py")
+    exe = os.path.normcase(procinfo.path_of(MONITOR.world_pid(ctx.realm)) or "")
+    script = bots if exe.startswith(os.path.normcase(os.path.join(ROOT, "CoA-Bots"))) else plain
+    return [python, "-B", script, "start-world"] if exe and os.path.exists(python) and os.path.exists(script) else None
+
+
+def start_again(command, log):
+    """Start the world; the previous one's supervisor may need a minute to end, so a refusal is tried again."""
+    for attempt in range(8):
+        with open(log, "w", encoding="utf-8") as out:
+            done = subprocess.call(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if done == 0:
+            return True, "The world is running again."
+        time.sleep(15)
+    return False, "The world did not start again: see data/restart.log."
+
+
+def world_action(ctx, body, by=None):
+    """Restart, stop, cancel: webapp/countdown.py, one countdown per realm."""
+    action, key = str(body.get("action")), ctx.realm.key
+    port = MONITOR._ra_port(ctx.realm)
+    try:
+        if action == "cancelstop":
+            answer = COUNTDOWNS[key].cancel() if key in COUNTDOWNS else None
+            if not answer:
+                raise ValueError("There is no countdown to cancel.")
+        else:
+            command = start_command(ctx)
+            if not command:
+                raise ValueError("This realm is not restarted or stopped from here: use the launcher.")
+            if not (COUNTDOWNS.get(key) and COUNTDOWNS[key].state()):
+                def note(done, text, action=action):
+                    GM.write(key, action, "server " + ("restart" if action == "restart" else "shutdown"), done, text, by)
+                COUNTDOWNS[key] = countdown.Countdown(
+                    ctx.realm.name, lambda line: ra.command(ROOT, port, line, timeout=12), lambda: MONITOR.world_pid(ctx.realm),
+                    lambda: start_again(command, os.path.join(HERE, "data", "restart.log")), note)
+            answer = COUNTDOWNS[key].begin(action, int(body.get("minutes") or 0), body.get("lang") == "fr")
+        ok = True
+    except (ValueError, ra.RaError) as error:
+        ok, answer = False, str(error)
+    GM.write(key, action, action, ok, answer, by)
+    return {"ok": ok, "command": action, "answer": answer}
+
+
+def gm_run(ctx, body, by=None):
+    if body.get("action") in ("restart", "stop", "cancelstop"):
+        return world_action(ctx, body, by)
+    return GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=by)
+
+
+def gm_overview(ctx):
+    data = GM.overview(ctx, MONITOR._ra_port(ctx.realm), bool(MONITOR.state(ctx.realm.key).get("running")))
+    zones = _armory_names()[2]
+    for row in data["players"] + data["tickets"]:
+        row["zoneName"] = zones.get(row["zone"], "")
+    running = COUNTDOWNS.get(ctx.realm.key)
+    data["world"] = {"countdown": running.state() if running else None, "ready": bool(start_command(ctx)), "delays": countdown.DELAYS}
+    return data
+
+
 def answer_or_error(work):
     """(status, payload) of `work()`, or the database's trouble as a 503 the page can show."""
     try:
@@ -1864,11 +1934,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not GM_ENABLED:
                 self._json({"error": "The GM tools are turned off in dashboard.json (gmTools)."}, 403)
                 return
-            running = bool(MONITOR.state(ctx.realm.key).get("running"))
-            status, payload = answer_or_error(lambda: GM.overview(ctx, MONITOR._ra_port(ctx.realm), running))
-            zones = _armory_names()[2] if status == 200 else {}
-            for player in payload.get("players") or []:
-                player["zoneName"] = zones.get(player["zone"], "")
+            status, payload = answer_or_error(lambda: gm_overview(ctx))
             self._json(payload, status)
         elif path == "/api/legends":
             status, payload = answer_or_error(lambda: legends_store(ctx).payload())
@@ -1981,7 +2047,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError:
                 self._json({"error": "expected a JSON object"}, 400)
                 return
-            status, payload = answer_or_error(lambda: GM.run(ctx, MONITOR._ra_port(ctx.realm), body))
+            status, payload = answer_or_error(lambda: gm_run(ctx, body))
             self._json(payload, status)
             return
         if path.startswith("/api/legends/"):
@@ -2344,10 +2410,8 @@ class SharedHandler(LanHandler):
     def _gm_page(self, ctx, who, _body):
         if not GM_ENABLED:
             raise access.Refused("The GM tools are turned off on this server.")
-        data = GM.overview(ctx, MONITOR._ra_port(ctx.realm), bool(MONITOR.state(ctx.realm.key).get("running")))
-        zones = _armory_names()[2]
+        data = gm_overview(ctx)
         for player in data["players"]:
-            player["zoneName"] = zones.get(player["zone"], "")
             if who[1] < 3:
                 player["account"] = ""
         data["journal"] = [j for j in data["journal"] if who[1] >= 3 or ACCESS.may(who[1], j.get("action"))]
@@ -2361,7 +2425,7 @@ class SharedHandler(LanHandler):
         except access.Refused as error:
             GM.write(ctx.realm.key, str(body.get("action"))[:20], str(body.get("action"))[:20], False, str(error), who[0])
             raise
-        status, payload = answer_or_error(lambda: GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=who[0]))
+        status, payload = answer_or_error(lambda: gm_run(ctx, body, who[0]))
         return status, payload, {}
 
     def _vivant(self, ctx, _who, _body):

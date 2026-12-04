@@ -984,3 +984,11 @@ table.mind-memory td { vertical-align: top; }
 [data-page="market"] .card:has([data-ahbot]) { display: var(--ahbot, block); }
 body.shared { --ahbot: none; }
 @media (min-width: 761px) { body.shared .search input { width: 130px; } body.shared .topbar { gap: 8px; } }
+
+/* ---- tickets, restart (static/server.js) ---- */
+.gm-tickets ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.gm-tickets li { padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
+.gm-tickets textarea { width: 100%; margin-top: 8px; resize: vertical; font: inherit; padding: 8px 10px; border-radius: 10px; color: var(--text-primary); background: var(--tint); border: 1px solid var(--border); }
+.gm-said { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gm-count { margin: 4px 0 0; font-size: 16px; }
+.gm-count b { color: var(--gold-bright); font-size: 22px; }

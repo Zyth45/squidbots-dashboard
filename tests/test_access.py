@@ -148,7 +148,7 @@ class AccessTest(unittest.TestCase):
         self.refused(lambda: check(chef, action="kick", guid=99), 404)
 
     def test_levels_in_settings(self):
-        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"moderate": 3, "power": 3, "gifts": 3})
+        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"moderate": 3, "power": 3, "gifts": 3, "world": 3})
 
     def test_home(self):
         for address, home in (("127.0.0.1", True), ("10.0.0.4", True), ("100.64.1.2", True), ("::ffff:10.0.0.4", True),
@@ -171,6 +171,80 @@ class AccessTest(unittest.TestCase):
         page = squidbots.shared_files()["index.html"].decode("utf-8")
         for name in ("vivant", "server", "gm"):
             self.assertIn('href="#%s" hidden' % name, page)
+
+    def test_the_world_is_for_administrators_only(self):
+        self.assertEqual(access.levels({"world": 2})["world"], 3)
+        gate = access.Access(lambda sql: [], lambda: (), {"power": 2})
+        self.assertFalse(any(gate.may(2, action) for action in ("restart", "stop", "cancelstop")))
+        self.assertTrue(gate.may(3, "restart") and gate.may(2, "ticketanswer"))
+
+
+class CountdownTest(unittest.TestCase):
+    def countdown(self, start=lambda: (True, "started")):
+        from webapp import countdown
+        sent, notes, alive = [], [], [42]
+
+        def console(line):
+            sent.append(line)
+            if line.startswith("server "):
+                alive[0] = 0
+        one = countdown.Countdown("Realm", console, lambda: alive[0], start, lambda *what: notes.append(what), patience=0)
+        return countdown, one, sent, notes
+
+    def wait(self, one):
+        import time
+        for _ in range(200):
+            if one.state() is None:
+                return
+            time.sleep(0.02)
+        self.fail("still under way")
+
+    def test_restart_warns_then_starts_again(self):
+        countdown, one, sent, notes = self.countdown()
+        old, countdown.SOONEST, countdown.MARKS = (countdown.SOONEST, countdown.MARKS), 0.3, (0.1,)
+        try:
+            with self.assertRaises(ValueError):
+                one.begin("restart", 3, False)
+            one.begin("restart", 0, False)
+            with self.assertRaises(ValueError):
+                one.begin("stop", 0, False)
+            self.wait(one)
+        finally:
+            countdown.SOONEST, countdown.MARKS = old
+        self.assertEqual(sent[-1], "server restart 1s")
+        self.assertIn(".announce Realm restarts now.", sent)
+        self.assertEqual(notes, [(True, "started")])
+
+    def test_cancel_is_announced_and_nothing_stops(self):
+        import time
+        countdown, one, sent, notes = self.countdown()
+        old, countdown.SOONEST = countdown.SOONEST, 0.3
+        try:
+            one.begin("stop", 0, True)
+            one.cancel()
+            time.sleep(0.5)
+            with self.assertRaises(ValueError):
+                one.cancel()
+        finally:
+            countdown.SOONEST = old
+        self.assertEqual(sent[-1], ".notify Realm : arrêt annulé.")
+        self.assertFalse([line for line in sent if line.startswith("server ")])
+        self.assertIsNone(one.state())
+
+    def test_alerts(self):
+        from webapp import countdown
+        self.assertEqual(countdown.alert("restart", "Realm", 60, False), "Realm restarts in 1 minute.")
+        self.assertEqual(countdown.alert("stop", "Realm", 90, True), "Realm s'arrête dans 90 secondes.")
+
+
+class TicketTest(unittest.TestCase):
+    def test_answer_is_one_command_per_line(self):
+        from webapp import gm
+        self.assertEqual(gm._command("ticketanswer", {"ticket": 7, "text": "Hello\n\n.server shutdown 1"}),
+                         [".ticket response appendln 7 Hello", ".ticket response appendln 7 .server shutdown 1", ".ticket complete 7"])
+        for body in ({"ticket": "7; x", "text": "a"}, {"ticket": 7, "text": " "}, {"ticket": 7, "text": "x" * 1001}):
+            with self.assertRaises(gm.GmError):
+                gm._command("ticketanswer", body)
 
 
 if __name__ == "__main__":

@@ -5,11 +5,11 @@ const ACCESS_WORDS = {
   en: { signIn: "GM sign-in", signOut: "Sign out", title: "GM sign-in", help: "Use your account of the game. Your password is not sent: this page only proves that you know it.",
     account: "Account", password: "Password", go: "Sign in", close: "Close", checking: "Checking…", level: n => "GM level " + n,
     away: "Sign-in only works from the local network or a VPN.", needed: "Sign in with a game master account to open this page.", failed: "The dashboard did not answer.",
-    soonTitle: "Coming later", soon: ["Restart with a countdown", "Tickets and feedback from the game", "Bot minds and settings from another machine"] },
+    soonTitle: "Coming later", soon: ["Planned restarts", "Feedback and bug reports from the game", "Bot minds and settings from another machine"] },
   fr: { signIn: "Connexion GM", signOut: "Se déconnecter", title: "Connexion GM", help: "Utilise ton compte du jeu. Ton mot de passe n’est pas envoyé : cette page prouve seulement que tu le connais.",
     account: "Compte", password: "Mot de passe", go: "Se connecter", close: "Fermer", checking: "Vérification…", level: n => "GM niveau " + n,
     away: "La connexion marche seulement depuis le réseau local ou un VPN.", needed: "Connecte-toi avec un compte de maître de jeu pour ouvrir cette page.", failed: "Le dashboard n’a pas répondu.",
-    soonTitle: "À venir", soon: ["Redémarrage avec compte à rebours", "Tickets et retours envoyés du jeu", "Minds et réglages depuis une autre machine"] },
+    soonTitle: "À venir", soon: ["Redémarrages planifiés", "Retours et bugs envoyés du jeu", "Minds et réglages depuis une autre machine"] },
 };
 const XW = () => ACCESS_WORDS[lang] || ACCESS_WORDS.en;
 let ME = { level: 0, may: [], home: true };
@@ -142,6 +142,7 @@ function trimGm() {
   const host = document.getElementById("gmPage"), words = XW();
   for (const button of host.querySelectorAll("[data-gm]")) if (!ME.may.includes(button.dataset.gm)) button.remove();
   for (const row of host.querySelectorAll(".gm-row")) if (!row.querySelector("[data-gm]")) row.remove();
+  if (!ME.may.includes("restart")) for (const card of host.querySelectorAll(".gm-world")) card.remove();
   if (host.querySelector(".gm-console")) host.insertAdjacentHTML("beforeend", '<section class="card"><h2>' + esc(words.soonTitle) + "</h2><ul>" + words.soon.map(s => "<li>" + esc(s) + "</li>").join("") + "</ul></section>");
 }
 

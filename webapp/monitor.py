@@ -141,6 +141,10 @@ class Monitor:
                 return candidate
         return 0
 
+    def world_pid(self, realm):
+        """The realm's worldserver right now; 0 when there is none."""
+        return self._pid(realm, self._claimed())
+
     def _ra_port(self, realm):
         """The realm's console port. A launcher realm without one has none: never the CoA realm's, or a command meant
         for it would run on the CoA world."""

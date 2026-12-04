@@ -30,8 +30,9 @@ LEVEL_FOR = 10              # the account's level is read again this often: a de
 # house bot and whatever comes later stay on the server's own PC.
 KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revive": "moderate", "unstuck": "moderate",
          "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
-         "money": "gifts", "items": "gifts"}
-LEVELS = {"moderate": 2, "power": 3, "gifts": 3}
+         "money": "gifts", "items": "gifts", "ticketanswer": "moderate", "ticketnote": "moderate", "ticketclose": "moderate",
+         "restart": "world", "stop": "world", "cancelstop": "world"}
+LEVELS = {"moderate": 2, "power": 3, "gifts": 3, "world": 3}
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")
 ON_AN_ACCOUNT = ("ban", "unban")
 HARMLESS = ("revive", "unstuck")        # a GM may use these on their own characters
@@ -64,7 +65,7 @@ def levels(settings):
     """The level each kind of action asks for: 2 or 3, never less, whatever dashboard.json says."""
     out = dict(LEVELS)
     for kind in out:
-        if settings.get(kind) in (2, 3):
+        if kind != "world" and settings.get(kind) in (2, 3):         # the world itself: administrators only
             out[kind] = settings[kind]
     return out
 
