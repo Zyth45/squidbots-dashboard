@@ -9,7 +9,7 @@ import secrets
 import threading
 import time
 
-from . import access
+from . import access, ra
 
 NAME = re.compile(r"^[A-Z0-9]{3,16}$")                 # the repack's own rule, and 3 characters at least
 MOST, MOST_FOR = 10, 3600                              # accounts an hour
@@ -20,9 +20,26 @@ TAKEN = "That name cannot be used."
 class Accounts:
     """`query(sql)` runs on the database; `taken()` gives the names kept for the server and the bots ("AHBOT%": every name that begins so)."""
 
-    def __init__(self, query, taken, clock=time.time):
-        self.query, self.taken, self.clock = query, taken, clock
+    def __init__(self, query, taken, clock=time.time, patience=20):
+        self.query, self.taken, self.clock, self.patience = query, taken, clock, patience
         self.lock, self.made = threading.Lock(), []
+
+    def _ask(self, console, line, query):
+        """Run `line`, then the rows of `query`. A busy world may answer late and still do it: its database says so."""
+        late = ""
+        try:
+            answer = console(line)
+        except ra.RaError as error:
+            if "in time" not in str(error):              # nothing was sent: the world is not there
+                raise
+            answer = late = str(error)
+        rows = self.query(query)
+        for _ in range(self.patience if late else 0):
+            if rows:
+                break
+            time.sleep(1)
+            rows = self.query(query)
+        return answer, rows
 
     def create(self, auth, console, body):
         """(done, what the journal writes, answer). `console(line)` runs a command of the world."""
@@ -52,8 +69,8 @@ class Accounts:
             if self.query("SELECT id FROM %s.account WHERE username = '%s'" % (auth, name)):
                 return False, what, "This account already exists."
             self.made.append(now)
-            answer = console("account create %s %s" % (name, secrets.token_hex(8)))
-            rows = self.query("SELECT id FROM %s.account WHERE username = '%s'" % (auth, name))
+            answer, rows = self._ask(console, "account create %s %s" % (name, secrets.token_hex(8)),
+                                     "SELECT id FROM %s.account WHERE username = '%s'" % (auth, name))
             if not rows:
                 return False, what, "The server did not create it: " + answer[:200]
             account = int(rows[0][0])
@@ -63,8 +80,8 @@ class Accounts:
         if not kept or [part.lower() for part in kept[0]] != [salt, stored]:
             return False, what, "The account exists but its password was not set: set it from the server's PC."
         if level:
-            answer = console("account set gmlevel %s %d -1" % (name, level))
-            got = self.query("SELECT IFNULL(MAX(gmlevel), 0) FROM %s.account_access WHERE id = %d" % (auth, account))
-            if int(got[0][0] if got else 0) != level:
+            answer, got = self._ask(console, "account set gmlevel %s %d -1" % (name, level),
+                                    "SELECT gmlevel FROM %s.account_access WHERE id = %d AND gmlevel = %d" % (auth, account, level))
+            if not got:
                 return False, what, "The account exists, as a player: the server refused its level. " + answer[:200]
         return True, what, "Account %s created: %s." % (name, LEVELS[level])

@@ -318,17 +318,17 @@ function srpX(name, password, salt) {
 }
 
 /* ------------------------------------------------------------- game master ---- */
-let GMDATA = null, GM_PICK = null, GM_FILTER = "";
+let GMDATA = null, GM_PICK = null, GM_FILTER = "", GM_SAID = 0;
 
 async function loadGm() {
   GMDATA = await getJson("/api/gm").catch(error => ({ error: String(error) }));
   if (GMDATA.world && GMDATA.world.countdown) GMDATA.world.ends = Date.now() + GMDATA.world.countdown.left * 1000;
   renderGm();
 }
-// The page is drawn again now and then: never under someone who is writing or confirming.
+// The page is drawn again now and then: never under someone who is writing, confirming or reading an answer.
 function gmBusy() {
   const host = document.getElementById("gmPage");
-  return !!document.querySelector("dialog[open]") || !!host.querySelector("input:focus, textarea:focus, select:focus") ||
+  return Date.now() - GM_SAID < 20000 || !!document.querySelector("dialog[open]") || !!host.querySelector("input:focus, textarea:focus, select:focus") ||
     [...host.querySelectorAll("textarea, input")].some(field => field.value !== field.defaultValue) ||
     [...host.querySelectorAll("select")].some(list => !list.options[list.selectedIndex].defaultSelected);
 }
@@ -363,7 +363,7 @@ function gmTicketsHtml() {
 }
 
 function gmAccountHtml() {
-  const words = SW(), most = typeof ME === "object" ? ME.level : 4;         // the shared page: below one's own level
+  const words = SW(), most = typeof ME === "object" ? (ME.level > 2 ? 3 : 1) : 4;         // webapp/access.py says the same
   const field = (id, label) => '<input id="' + id + '" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="' + esc(label) + '" aria-label="' + esc(label) + '">';
   return '<section class="card gm-account"><h2>' + esc(words.gmNewAccount) + ' <span class="sub">' + esc(words.gmNewHelp) + '</span></h2><div class="gm-row">' +
     field("gmNewName", words.gmNewName) + field("gmNewPassword", words.gmNewPassword) + '<select id="gmNewLevel" aria-label="' + esc(words.gmGmLevel) + '">' +
@@ -501,6 +501,7 @@ document.addEventListener("click", async event => {
   out.textContent = "…";
   button.disabled = true;
   const result = await gmPost(body);
+  GM_SAID = Date.now();
   button.disabled = false;
   out.className = "gm-result " + (result.ok ? "ok" : "bad");
   out.textContent = (result.ok ? words.gmDone : words.gmFailed) + " · " + (result.answer || result.error || "");
