@@ -292,7 +292,7 @@ function renderGm() {
     '<td class="r num">' + p.level + "</td><td>" + esc(p.account) + '</td><td class="r">' + (p.online ? '<span class="dot"></span> ' + esc(words.gmNow) : p.lastSeen ? esc(ago(p.lastSeen)) : "–") + "</td></tr>").join("");
   const pick = (GMDATA.players || []).find(p => p.name === GM_PICK);
   const journal = (GMDATA.journal || []).map(j => '<li class="' + (j.ok ? "ok" : "bad") + '"><span class="when num">' + esc(when(j.ts)) +
-    "</span>" + (j.by ? "<b>" + esc(j.by) + "</b> " : "") + "<code>" + esc(j.command) + "</code>" + (j.answer ? '<div class="meta">' + esc(j.answer.slice(0, 220)) + "</div>" : "") + "</li>").join("");
+    "</span> " + (j.by ? "<b>" + esc(j.by) + "</b> " : "") + "<code>" + esc(j.command) + "</code>" + (j.answer ? '<div class="meta">' + esc(j.answer.slice(0, 220)) + "</div>" : "") + "</li>").join("");
   const online = !!GMDATA.console;
   host.innerHTML =
     '<section class="card gm-console"><h2>' + esc(words.gmConsole) + ' <span class="sub"><span class="dot ' + (online ? "" : "off") + '"></span> ' +
@@ -341,6 +341,16 @@ function gmActionsHtml(p) {
     '<p class="gm-result" id="gmPickResult"></p>';
 }
 
+// Asked in the page itself: a browser may hide its own question boxes, and then nothing would happen.
+function gmAsk(text) {
+  const box = document.createElement("dialog"), french = lang === "fr";
+  box.className = "access-dialog";
+  box.innerHTML = '<form method="dialog"><p>' + esc(text) + '</p><div class="gm-buttons"><button class="btn" value="yes">' + (french ? "Confirmer" : "Confirm") +
+    '</button><button class="btn small" value="">' + (french ? "Annuler" : "Cancel") + "</button></div></form>";
+  document.body.append(box);
+  box.showModal();
+  return new Promise(done => box.addEventListener("close", () => { box.remove(); done(box.returnValue === "yes"); }));
+}
 const GM_CONFIRM = ["kick", "ban", "gmlevel", "level", "money", "items", "mute"];
 document.addEventListener("click", async event => {
   const row = event.target.closest("[data-gm-pick]");
@@ -359,7 +369,7 @@ document.addEventListener("click", async event => {
   if (action === "items") { body.item = value("gmItemValue"); body.count = value("gmItemCount"); }
   if (action === "ban") { body.duration = value("gmBanDuration"); body.reason = value("gmBanReason"); }
   if (action === "gmlevel") body.level = value("gmLevelGm");
-  if (GM_CONFIRM.includes(action) && !window.confirm(words.gmConfirm(button.textContent, pick.name || ""))) return;
+  if (GM_CONFIRM.includes(action) && !(await gmAsk(words.gmConfirm(button.textContent, pick.name || "")))) return;
   const out = document.getElementById(["announce", "notify", "saveall"].includes(action) ? "gmResult" : "gmPickResult");
   out.className = "gm-result";
   out.textContent = "…";
