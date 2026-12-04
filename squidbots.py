@@ -2161,7 +2161,7 @@ def replace_once(text, old, new):
 
 
 def shared_files():
-    """The public page, plus the armory, the auction house, the realms' state and the game masters' page."""
+    """The public page, plus the armory and the auction house, and the game masters' pages: living world, server, tools."""
     names = ("index.html",) + tuple("static/%s.js" % n for n in ("dashboard", "access", "armory", "server", "vivant")) + ("static/dashboard.css",)
     key = tuple(os.path.getmtime(os.path.join(HERE, *name.split("/"))) for name in names)
     if key == _SHARED["key"]:
@@ -2175,11 +2175,13 @@ def shared_files():
     files["static/armory.js"] = source("armory.js").encode("utf-8")
     # access.js opens these pages itself, once it knows who is there.
     files["static/server.js"] = replace_once(source("server.js"), "\nshowServerPage(PAGE);", "\n").encode("utf-8")
-    files["static/vivant.js"] = PRIVATE_JS.sub("", source("vivant.js")).encode("utf-8")       # server.js has its helpers
+    living = replace_once(PRIVATE_JS.sub("", source("vivant.js")), "VIVANT_API = null;", 'VIVANT_API = "/api/vivant";')
+    files["static/vivant.js"] = replace_once(living, "\nshowVivantPage(PAGE);", "\n").encode("utf-8")       # server.js has its helpers
     page = files["index.html"].decode("utf-8")
     links = "".join('<a class="nav-link" href="#%s"%s><i class="ico" data-icon="%s" aria-hidden="true"></i><span data-i18n="%s"></span></a>'
-                    % (name, " hidden" if name == "gm" else "", name, words) for name, words, _host in SHARED_PAGES)
+                    % (name, " hidden" if name in ("server", "gm") else "", name, words) for name, words, _host in SHARED_PAGES)
     mains = "".join('<main class="page" data-page="%s" hidden><div id="%s"></div></main>' % (name, host) for name, _words, host in SHARED_PAGES)
+    page = replace_once(page, 'href="#vivant"', 'href="#vivant" hidden')
     page = replace_once(page, '<footer id="footer">', mains + '<footer id="footer">')
     page = re.sub(r'(<a class="nav-link" href="#pvp">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
     page = re.sub(r'(<script src="static/vivant\.js)', r'<script src="static/access.js"></script><script src="static/armory.js"></script>'
@@ -2203,7 +2205,8 @@ class SharedHandler(LanHandler):
     server_version, sys_version = "SquidBots", ""
     # address: (GM level asked, method). Level 0: everyone.
     GET = {"/api/me": (0, "me"), "/api/armory": (0, "armory"), "/api/armory/status": (0, "armory"),
-           "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (2, "gm_page"), "/api/perf": (3, "perf")}
+           "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (2, "gm_page"),
+           "/api/perf": (2, "perf"), "/api/vivant": (2, "vivant")}
     POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (2, "gm_action")}
 
     def end_headers(self):
@@ -2265,7 +2268,7 @@ class SharedHandler(LanHandler):
             self.send_error(403)
         elif path in self.GET:
             self._serve(self.GET)
-        elif path.startswith("/api/"):
+        elif path.startswith("/api/") or path.lstrip("/").startswith("vivant"):      # the public copy's living world: GMs ask /api/vivant
             self.send_error(404)
         elif re.match(r"^/icons/[A-Za-z0-9_ .-]{1,80}\.png$", path):
             self._icon(path[len("/icons/"):])
@@ -2360,6 +2363,9 @@ class SharedHandler(LanHandler):
             raise
         status, payload = answer_or_error(lambda: GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=who[0]))
         return status, payload, {}
+
+    def _vivant(self, ctx, _who, _body):
+        return 200, public_vivant(vivant_payload(ctx)), {}
 
     def _perf(self, ctx, _who, _body):
         data = dict(MONITOR.series(ctx.realm.key, "week" if "span=week" in self.path else "day"),

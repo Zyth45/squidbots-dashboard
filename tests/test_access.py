@@ -164,6 +164,14 @@ class AccessTest(unittest.TestCase):
         both = {"characters": [player, {"name": "R", "bot": True, "zone": "Z"}]}
         self.assertEqual(access.public_armory(both, players=False), {"characters": [{"name": "R", "bot": True, "zone": "Z"}]})
 
+    def test_game_masters_pages(self):
+        import squidbots
+        asked = {path: level for path, (level, _work) in squidbots.SharedHandler.GET.items()}
+        self.assertEqual({path for path, level in asked.items() if level == 2}, {"/api/gm", "/api/perf", "/api/vivant"})
+        page = squidbots.shared_files()["index.html"].decode("utf-8")
+        for name in ("vivant", "server", "gm"):
+            self.assertIn('href="#%s" hidden' % name, page)
+
 
 if __name__ == "__main__":
     unittest.main()

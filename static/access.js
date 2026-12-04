@@ -5,12 +5,10 @@ const ACCESS_WORDS = {
   en: { signIn: "GM sign-in", signOut: "Sign out", title: "GM sign-in", help: "Use your account of the game. Your password is not sent: this page only proves that you know it.",
     account: "Account", password: "Password", go: "Sign in", close: "Close", checking: "Checking…", level: n => "GM level " + n,
     away: "Sign-in only works from the local network or a VPN.", needed: "Sign in with a game master account to open this page.", failed: "The dashboard did not answer.",
-    realms: "Realms", realm: "Realm", state: "State", players: "Players", bots: "Bots", running: "Running", stopped: "Stopped",
     soonTitle: "Coming later", soon: ["Restart with a countdown", "Tickets and feedback from the game", "Bot minds and settings from another machine"] },
   fr: { signIn: "Connexion GM", signOut: "Se déconnecter", title: "Connexion GM", help: "Utilise ton compte du jeu. Ton mot de passe n’est pas envoyé : cette page prouve seulement que tu le connais.",
     account: "Compte", password: "Mot de passe", go: "Se connecter", close: "Fermer", checking: "Vérification…", level: n => "GM niveau " + n,
     away: "La connexion marche seulement depuis le réseau local ou un VPN.", needed: "Connecte-toi avec un compte de maître de jeu pour ouvrir cette page.", failed: "Le dashboard n’a pas répondu.",
-    realms: "Royaumes", realm: "Royaume", state: "État", players: "Joueurs", bots: "Bots", running: "En marche", stopped: "Arrêté",
     soonTitle: "À venir", soon: ["Redémarrage avec compte à rebours", "Tickets et retours envoyés du jeu", "Minds et réglages depuis une autre machine"] },
 };
 const XW = () => ACCESS_WORDS[lang] || ACCESS_WORDS.en;
@@ -83,7 +81,7 @@ function renderAccess() {
   const words = XW();
   accessBox.innerHTML = ME.level ? '<span class="pill"><b>' + esc(ME.name) + '</b> <span class="meta">' + esc(words.level(ME.level)) + '</span></span><button class="btn small" type="button" data-access="out">' + esc(words.signOut) + "</button>"
     : '<button class="btn small gold" type="button" data-access="in">' + esc(words.signIn) + "</button>";
-  for (const link of document.querySelectorAll('.nav-link[href="#gm"]')) link.hidden = !ME.level;
+  for (const page in GM_PAGES) for (const link of document.querySelectorAll('.nav-link[href="#' + page + '"]')) link.hidden = !ME.level;
 }
 function openSignIn() {
   const words = XW();
@@ -127,27 +125,17 @@ async function loadMe() {
 }
 
 /* ---------------- the pages the shared page adds ---------------- */
-let sharedTimer = null;
-async function renderRealmStates() {
-  const host = document.getElementById("serverPage"), words = XW();
-  let list = [];
-  try { list = (await (await fetch("realms.json", { cache: "no-store" })).json()).realms || []; } catch (error) { return; }
-  if (PAGE !== "server" || ME.level >= 3) return;
-  const cell = value => value === null || value === undefined ? "–" : num(value);
-  host.innerHTML = '<section class="card"><h2>' + esc(words.realms) + '</h2><div class="scroll"><table><thead><tr><th>' + esc(words.realm) + "</th><th>" + esc(words.state) +
-    '</th><th class="r">' + esc(words.players) + '</th><th class="r">' + esc(words.bots) + "</th></tr></thead><tbody>" + list.map(r => "<tr><td><b>" + esc(r.name) +
-    '</b></td><td><span class="dot ' + (r.running ? "live" : "off") + '"></span> ' + esc(r.running ? words.running : words.stopped) + '</td><td class="r">' + cell(r.players) +
-    '</td><td class="r">' + cell(r.bots) + "</td></tr>").join("") + "</tbody></table></div></section>";
-}
+const GM_PAGES = { vivant: "vivantPage", server: "serverPage", gm: "gmPage" };
 function showShared() {
-  clearInterval(sharedTimer);
   showServerPage("");
+  showVivantPage("");
+  if (!ME.level) {                             // signed out: nothing a game master saw stays in the page
+    VIVANT = PERF = GMDATA = null;
+    for (const page in GM_PAGES) document.getElementById(GM_PAGES[page]).innerHTML = page === PAGE ? '<div class="banner">' + esc(XW().needed) + "</div>" : "";
+  }
   if (PAGE === "armory") renderArmory();
-  if (PAGE === "market") showServerPage("market");
-  if (PAGE === "server" && ME.level >= 3) showServerPage("server");
-  if (PAGE === "server" && ME.level < 3) { renderRealmStates(); sharedTimer = setInterval(renderRealmStates, 30000); }
-  if (PAGE === "gm" && ME.level) showServerPage("gm");
-  if (PAGE === "gm" && !ME.level) { GMDATA = null; document.getElementById("gmPage").innerHTML = '<div class="banner">' + esc(XW().needed) + "</div>"; }
+  if (PAGE === "vivant") showVivantPage(PAGE);
+  if (PAGE === "market" || (ME.level && PAGE in GM_PAGES)) showServerPage(PAGE);
 }
 // Only the actions this account may do, and what is not there yet, said as such.
 function trimGm() {
@@ -160,6 +148,8 @@ function trimGm() {
 document.addEventListener("DOMContentLoaded", () => {
   const draw = renderGm;
   renderGm = () => { if (!ME.level) return; draw(); trimGm(); };
+  const living = showVivantPage;
+  showVivantPage = page => living(ME.level ? page : "");
   window.addEventListener("hashchange", showShared);
   document.getElementById("langButton").addEventListener("click", () => { renderAccess(); showShared(); });
   renderAccess();
