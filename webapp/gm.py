@@ -148,7 +148,7 @@ class Gm:
         return {"realm": ctx.realm.public(), "console": running, "raPort": ra_port, "players": players,
                 "journal": self.recent(ctx.realm.key)}
 
-    def run(self, ctx, ra_port, body):
+    def run(self, ctx, ra_port, body, by=None):
         action = str(body.get("action") or "")
         command = _command(action, body)
         try:
@@ -161,12 +161,14 @@ class Gm:
         # The core answers a command it could not run with its help text: kick, for one, needs the player online.
         if answer.startswith("Syntax:"):
             answer = "The server did not run it (is the player online?). " + answer.splitlines()[0]
-        self.write(ctx.realm.key, action, command, ok, answer)
+        self.write(ctx.realm.key, action, command, ok, answer, by)
         return {"ok": ok, "command": command, "answer": answer[:2000]}
 
-    def write(self, realm, action, command, ok, answer):
-        line = json.dumps({"ts": round(time.time()), "realm": realm, "action": action, "command": command, "ok": ok,
-                           "answer": answer[:500]}, ensure_ascii=False)
+    def write(self, realm, action, command, ok, answer, by=None):
+        entry = {"ts": round(time.time()), "realm": realm, "action": action, "command": command, "ok": ok, "answer": answer[:500]}
+        if by:
+            entry["by"] = by
+        line = json.dumps(entry, ensure_ascii=False)
         with self.lock:
             os.makedirs(os.path.dirname(self.journal), exist_ok=True)
             with open(self.journal, "a", encoding="utf-8") as handle:

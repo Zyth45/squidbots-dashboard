@@ -973,3 +973,13 @@ table.mind-memory td { vertical-align: top; }
 .bot-flag { display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.35); flex: none; }
 .bot-lang-pick { display: flex; align-items: center; }
 .bot-lang-pick select { flex: 1; min-width: 0; }
+
+/* ---- shared page: GM sign-in (static/access.js) ---- */
+.access-box { display: flex; align-items: center; gap: 8px; }
+.access-dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; }
+.access-dialog h2 { margin: 0 0 8px; }
+.access-dialog label { display: grid; gap: 4px; margin: 12px 0; }
+.access-dialog input { width: 100%; min-height: 40px; }
+.access-error { min-height: 20px; color: var(--bad); }
+[data-page="market"] .card:has([data-ahbot]) { display: var(--ahbot, block); }
+body.shared { --ahbot: none; }

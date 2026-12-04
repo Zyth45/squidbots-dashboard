@@ -1,0 +1,169 @@
+"""The GM sign-in of the shared page (webapp/access.py): the proof, the limits, and who may do what."""
+import hashlib
+import os
+import secrets
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from webapp import access  # noqa: E402
+
+DB = {"auth": "acore_auth", "characters": "acore_characters"}
+NAMES = {"MODO": (1, "Sable7", 2), "CHEF": (2, "Phare9", 3), "JOUEUR": (3, "Vague1", 0), "CONSOLE": (4, "Secret5", 3), "FACILE": (5, "FACILE", 3)}
+
+
+class Fake:
+    """The auth database, and a clock that moves when told."""
+    def __init__(self):
+        self.now, self.banned, self.levels = 1000.0, set(), {i: lv for i, _p, lv in NAMES.values()}
+        self.salts = {n: secrets.token_bytes(32) for n in NAMES}
+
+    def query(self, sql):
+        if "HEX(salt)" in sql:
+            name = sql.split("username = '")[1][:-1]
+            if name not in NAMES:
+                return []
+            v = access.verifier(name, NAMES[name][1].upper(), self.salts[name])
+            return [[str(NAMES[name][0]), self.salts[name].hex().upper(), v.to_bytes(32, "little").hex().upper()]]
+        if "account_banned" in sql:
+            account = int(sql.split("x.id = ")[1].split(" ")[0])
+            return [[str(self.levels[account]), "1" if account in self.banned else "0"]]
+        if "MAX(gmlevel)" in sql:
+            return [[str(self.levels[int(sql.split("id = ")[1].split(" ")[0])])]]
+        if ".characters WHERE guid" in sql:
+            return [[sql.split("guid = ")[1]]] if int(sql.split("guid = ")[1]) < 10 else []
+        if "SELECT id FROM" in sql:
+            name = sql.split("username = '")[1][:-1]
+            return [[str(NAMES[name][0])]] if name in NAMES else []
+        raise AssertionError(sql)
+
+
+def prove(name, password, salt, B):
+    """What static/access.js computes."""
+    h = lambda *p: access.sha1(*p)  # noqa: E731
+    x = int.from_bytes(h(bytes.fromhex(salt), h(name, ":", password.upper()).digest()).digest(), "little")
+    a = secrets.randbits(256)
+    A = access.number(pow(7, a, access.N))
+    u = int(h(A, B).hexdigest(), 16)
+    S = pow((int(B, 16) - 3 * pow(7, x, access.N)) % access.N, a + u * x, access.N)
+    return A, h(name, ":", A, ":", B, ":", access.number(S)).hexdigest()
+
+
+class AccessTest(unittest.TestCase):
+    def setUp(self):
+        self.fake = Fake()
+        self.access = access.Access(self.fake.query, lambda: ("console",), clock=lambda: self.fake.now)
+
+    def login(self, name, password, address="192.0.2.1"):
+        c = self.access.challenge("acore_auth", name, address)
+        A, proof = prove(name, password, c["salt"], c["B"])
+        return self.access.sign_in(c["id"], A, proof, address, 1)
+
+    def who(self, token, use=False):
+        return self.access.who(token, "acore_auth", 1, use)
+
+    def refused(self, work, status):
+        with self.assertRaises(access.Refused) as caught:
+            work()
+        self.assertEqual(caught.exception.status, status)
+
+    def test_right_and_wrong_password(self):
+        token, name, level = self.login("MODO", "sable7")
+        self.assertEqual((name, level), ("MODO", 2))
+        self.assertEqual(self.who(token), ("MODO", 2, 1))
+        self.refused(lambda: self.login("MODO", "autre"), 401)
+        self.assertIsNone(self.who("rien"))
+        self.assertIsNone(self.access.who(token, "autre_auth", 1))
+
+    def test_unknown_account_answers_like_a_known_one(self):
+        one, two = (self.access.challenge("acore_auth", "PERSONNE", "a") for _ in range(2))
+        self.assertEqual(one["salt"], two["salt"])
+        self.refused(lambda: self.login("PERSONNE", "x"), 401)
+
+    def test_accounts_refused(self):
+        self.refused(lambda: self.login("JOUEUR", "Vague1"), 403)
+        self.refused(lambda: self.login("CONSOLE", "Secret5"), 403)
+        self.refused(lambda: self.login("FACILE", "facile"), 403)
+        self.refused(lambda: self.access.challenge("acore_auth", "A' OR 1=1", "a"), 400)
+
+    def test_a_challenge_serves_once_and_from_one_address(self):
+        c = self.access.challenge("acore_auth", "MODO", "a")
+        A, proof = prove("MODO", "Sable7", c["salt"], c["B"])
+        self.access.sign_in(c["id"], A, proof, "a", 1)
+        self.refused(lambda: self.access.sign_in(c["id"], A, proof, "a", 1), 400)
+        c = self.access.challenge("acore_auth", "MODO", "a")
+        self.refused(lambda: self.access.sign_in(c["id"], A, proof, "b", 1), 400)
+
+    def test_zero_key_is_refused(self):
+        for value in (0, access.N):
+            c = self.access.challenge("acore_auth", "MODO", "a")
+            A = access.number(value)
+            proof = hashlib.sha1(("MODO:%s:%s:%s" % (A, c["B"], access.number(0))).encode()).hexdigest()
+            self.refused(lambda: self.access.sign_in(c["id"], A, proof, "a", 1), 401)
+
+    def test_five_tries_then_a_wait(self):
+        for i in range(5):
+            self.refused(lambda: self.login("MODO", "faux", "ip%d" % i), 401)
+        self.refused(lambda: self.login("MODO", "Sable7", "autre"), 429)
+        self.fake.now += 15 * 60 + 1
+        self.login("MODO", "Sable7")
+
+    def test_session_ends(self):
+        token = self.login("CHEF", "Phare9")[0]
+        self.fake.now += 29 * 60
+        self.assertTrue(self.who(token, use=True))
+        self.fake.now += 29 * 60
+        self.assertTrue(self.who(token))            # looking does not keep it open
+        self.fake.now += 2 * 60
+        self.assertIsNone(self.who(token))
+        token = self.login("CHEF", "Phare9")[0]
+        self.access.sign_out(token)
+        self.assertIsNone(self.who(token))
+
+    def test_demoted_or_banned_is_out(self):
+        token = self.login("CHEF", "Phare9")[0]
+        self.fake.levels[2] = 0
+        self.fake.now += 11
+        self.assertIsNone(self.who(token))
+        self.fake.levels[2] = 3
+        self.fake.banned.add(2)
+        self.fake.now += 11
+        self.assertIsNone(self.who(token))
+
+    def test_who_may_do_what(self):
+        modo, chef = ("MODO", 2, 1), ("CHEF", 3, 2)
+        check = lambda who, **body: self.access.check(who, DB, 1, body)  # noqa: E731
+        check(modo, action="kick", guid=3)
+        check(modo, action="revive", guid=1)                               # their own character
+        check(chef, action="ban", account="joueur")
+        self.refused(lambda: check(modo, action="ban", account="JOUEUR"), 403)
+        self.refused(lambda: check(modo, action="money", guid=3), 403)
+        self.refused(lambda: check(modo, action="kick", guid=2), 403)      # a higher level
+        self.refused(lambda: check(chef, action="kick", guid=4), 403)      # the same level
+        self.refused(lambda: check(chef, action="money", guid=2), 403)     # gold for oneself
+        self.refused(lambda: check(chef, action="ban", account="CONSOLE"), 403)
+        self.refused(lambda: check(chef, action="gmlevel", account="JOUEUR"), 403)
+        self.refused(lambda: check(chef, action="ahbot"), 403)
+        self.refused(lambda: check(chef, action="kick", guid="3 OR 1"), 400)
+        self.refused(lambda: check(chef, action="kick", guid=99), 404)
+
+    def test_levels_in_settings(self):
+        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"moderate": 3, "power": 3, "gifts": 3})
+
+    def test_home(self):
+        for address, home in (("127.0.0.1", True), ("10.0.0.4", True), ("100.64.1.2", True), ("::ffff:10.0.0.4", True),
+                              ("8.8.8.8", False), ("::ffff:8.8.8.8", False), ("x", False)):
+            self.assertEqual(access.at_home(address, {}), home, address)
+        self.assertFalse(access.at_home("127.0.0.1", {"X-Forwarded-For": "8.8.8.8"}))
+
+    def test_armory_for_visitors(self):
+        player = {"name": "A", "level": 5, "bot": False, "online": True, "hours": 3, "money": 9, "events": {}, "achievements": {},
+                  "gear": [{"slot": 1, "giver": "B"}], "nouveau": 1}
+        self.assertEqual(access.public_armory(player), {"name": "A", "level": 5, "bot": False, "gear": [{"slot": 1}]})
+        self.assertIsNone(access.public_armory(player, players=False))
+        both = {"characters": [player, {"name": "R", "bot": True, "zone": "Z"}]}
+        self.assertEqual(access.public_armory(both, players=False), {"characters": [{"name": "R", "bot": True, "zone": "Z"}]})
+
+
+if __name__ == "__main__":
+    unittest.main()

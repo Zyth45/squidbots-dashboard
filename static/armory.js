@@ -157,7 +157,7 @@ async function searchArmory() {
     + factionDot(c.faction) + "<b>" + esc(c.name) + "</b>"
     + (c.bot ? '<span class="badge">' + esc(AW().bot) + "</span>" : "") + '<span class="bc-lvl">' + c.level + "</span></div>"
     + '<div class="meta">' + characterLine(c) + "</div>"
-    + '<div class="meta">' + esc(c.guild || AW().guildNone) + " · " + esc(AW().hoursPlayed(num(c.hours))) + "</div>"
+    + '<div class="meta">' + esc(c.guild || AW().guildNone) + (c.hours === undefined ? "" : " · " + esc(AW().hoursPlayed(num(c.hours)))) + "</div>"
     + (c.bot ? '<div class="meta">' + esc(c.zone || "") + "</div>" : "")
     + "</a>").join("") + "</div>";
 }
@@ -240,19 +240,20 @@ async function renderCharacter(name, popup) {
     ? '<table class="details">' + data.stats.values.map(v => "<tr><th>" + esc(v.name) + "</th><td>"
       + esc(Number.isInteger(v.value) ? num(v.value) : one(v.value)) + "</td></tr>").join("") + "</table>"
     : '<p class="empty">—</p>';
-  const skills = data.skills.length ? data.skills.map(k => '<div class="skill"><div class="skill-head"><b>' + esc(k.name)
+  // A visitor of the shared page (webapp/access.py) gets no gold, no achievements, and no professions of a player.
+  const skills = !data.skills ? "" : data.skills.length ? data.skills.map(k => '<div class="skill"><div class="skill-head"><b>' + esc(k.name)
     + '</b><span class="meta">' + k.value + " / " + k.max + '</span></div><div class="skill-bar"><i style="width:'
     + Math.round(100 * k.value / Math.max(1, k.max)) + '%"></i></div></div>').join("")
     : '<p class="empty">' + esc(words.noProfessions) + "</p>";
   const earned = data.achievements;
-  const achievements = earned.latest.length ? '<ul class="events">' + earned.latest.map(a =>
+  const achievements = !earned ? "" : earned.latest.length ? '<ul class="events">' + earned.latest.map(a =>
     '<li><span class="dot live"></span><span><b>' + esc(a.name) + '</b><br><span class="meta">' + esc(sheetDate(a.at))
     + "</span></span></li>").join("") + "</ul>" : '<p class="empty">' + esc(words.noAchievements) + "</p>";
   // The gold now sits at the top, beside the stats (the user 26/11); the card below keeps the 90-day curve.
-  const goldNow = '<span class="stats-gold" title="' + esc(words.goldNow) + '">' + coins(data.money || 0) + "</span>";
-  const gold = '<section class="card"><h2>' + esc(words.gold) + "</h2>" + goldCurve(data.moneyDays || [], words) + "</section>";
+  const goldNow = data.money === undefined ? "" : '<span class="stats-gold" title="' + esc(words.goldNow) + '">' + coins(data.money || 0) + "</span>";
+  const gold = data.money === undefined ? "" : '<section class="card"><h2>' + esc(words.gold) + "</h2>" + goldCurve(data.moneyDays || [], words) + "</section>";
   // CoA's core keeps no achievements for bots (CoaStatusFile.cpp): the card is a player's only, at the bottom.
-  const achievementsCard = data.bot ? "" : '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">'
+  const achievementsCard = data.bot || !earned ? "" : '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">'
     + esc(words.earned(num(earned.count))) + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points))))
     + "</span></h2>" + achievements + "</section>";
   const events = data.events ? '<section class="card"><h2>' + esc(words.events) + "</h2>" + (data.events.rows.length
@@ -266,7 +267,7 @@ async function renderCharacter(name, popup) {
     + '<div class="sheet-head"><span class="sheet-crest">' + esc(data.name.slice(0, 1)) + '</span><div class="sheet-who">'
       + '<h2 class="sheet-name">' + esc(data.name) + (data.bot ? ' <span class="badge">' + esc(words.bot) + "</span>" : "") + "</h2>"
       + '<div class="meta">' + factionDot(data.faction) + esc(words.level) + " " + data.level + " · " + characterLine(data)
-      + (data.guild ? " · &lt;" + esc(data.guild) + "&gt;" : "") + " · " + esc(words.hoursPlayed(num(data.hours)))
+      + (data.guild ? " · &lt;" + esc(data.guild) + "&gt;" : "") + (data.hours === undefined ? "" : " · " + esc(words.hoursPlayed(num(data.hours))))
       + (data.bot && data.zone ? " · " + esc(data.zone) : "") + "</div>" + '<div class="meta">' + enchantedLine + "</div></div>"
       + '<div class="sheet-ilvl"><b>' + data.itemLevel + "</b><span>" + esc(words.avgItemLevel) + "</span></div>"
       + (popup ? '<a class="btn small" href="#armory/' + esc(encodeURIComponent(data.name)) + '" data-sheet-page>'
@@ -280,7 +281,7 @@ async function renderCharacter(name, popup) {
       + '<div class="doll-side right">' + DOLL_RIGHT.map(s => tile(s, "right")).join("") + "</div>"
       + '<div class="doll-bottom">' + DOLL_BOTTOM.map(s => tile(s, "left")).join("") + "</div></section>"
     + '<p class="meta">' + esc(words.originHelp) + "</p>"
-    + '<div class="grid two"><section class="card"><h2>' + esc(words.professions) + "</h2>" + skills + "</section>"
+    + '<div class="grid two">' + (data.skills ? '<section class="card"><h2>' + esc(words.professions) + "</h2>" + skills + "</section>" : "")
       + events + "</div>"
     + enchanterPart(data.enchanting, words)
     + (achievementsCard ? '<div class="grid two">' + gold + achievementsCard + "</div>" : gold)

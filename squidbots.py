@@ -12,6 +12,7 @@ import datetime
 import glob
 import hashlib
 import http.server
+import ipaddress
 import json
 import os
 import re
@@ -73,7 +74,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import altrp, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
+from webapp import access, altrp, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
 
 
 def find_config_dir():
@@ -2147,6 +2148,226 @@ class LanHandler(Handler):
         self.send_error(405)
 
 
+# ---- the shared page (trial): one address for visitors and game masters, dashboard.json "access"
+SHARED_PAGES = (("armory", "navArmory", "armory"), ("market", "navMarket", "marketPage"), ("server", "navServer", "serverPage"),
+                ("gm", "navGm", "gmPage"))
+_SHARED = {"key": None, "files": {}}
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise RuntimeError("the shared page cannot be built: %r" % old[:60])
+    return text.replace(old, new)
+
+
+def shared_files():
+    """The public page, plus the armory, the auction house, the realms' state and the game masters' page."""
+    names = ("index.html",) + tuple("static/%s.js" % n for n in ("dashboard", "access", "armory", "server", "vivant")) + ("static/dashboard.css",)
+    key = tuple(os.path.getmtime(os.path.join(HERE, *name.split("/"))) for name in names)
+    if key == _SHARED["key"]:
+        return _SHARED["files"]
+    files = dict(public_files())
+    source = lambda leaf: open(os.path.join(HERE, "static", leaf), "rb").read().decode("utf-8").replace("\r\n", "\n")  # noqa: E731
+    files["static/dashboard.js"] = replace_once(
+        files["static/dashboard.js"].decode("utf-8"), 'const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm"];',
+        'const PRIVATE_PAGES = ["settings", "minds"];').encode("utf-8")
+    files["static/access.js"] = source("access.js").encode("utf-8")
+    files["static/armory.js"] = source("armory.js").encode("utf-8")
+    # access.js opens these pages itself, once it knows who is there.
+    files["static/server.js"] = replace_once(source("server.js"), "\nshowServerPage(PAGE);", "\n").encode("utf-8")
+    files["static/vivant.js"] = PRIVATE_JS.sub("", source("vivant.js")).encode("utf-8")       # server.js has its helpers
+    page = files["index.html"].decode("utf-8")
+    links = "".join('<a class="nav-link" href="#%s"%s><i class="ico" data-icon="%s" aria-hidden="true"></i><span data-i18n="%s"></span></a>'
+                    % (name, " hidden" if name == "gm" else "", name, words) for name, words, _host in SHARED_PAGES)
+    mains = "".join('<main class="page" data-page="%s" hidden><div id="%s"></div></main>' % (name, host) for name, _words, host in SHARED_PAGES)
+    page = replace_once(page, '<footer id="footer">', mains + '<footer id="footer">')
+    page = re.sub(r'(<a class="nav-link" href="#pvp">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
+    page = re.sub(r'(<script src="static/vivant\.js)', r'<script src="static/access.js"></script><script src="static/armory.js"></script>'
+                  r'<script src="static/server.js"></script>\1', page, count=1)
+    stamp = lambda m: "static/%s?v=%s" % (m.group(1), hashlib.sha1(files["static/" + m.group(1)]).hexdigest()[:10])  # noqa: E731
+    files["index.html"] = re.sub(r"static/([\w.-]+\.(?:js|css))(?:\?v=\w+)?", stamp, page).encode("utf-8")
+    _SHARED.update(key=key, files=files)
+    return files
+
+
+ACCESS_SETTINGS = SETTINGS.get("access") if isinstance(SETTINGS.get("access"), dict) else {}
+ACCESS = access.Access(mysql, lambda: (ra.account(ROOT)[0], "local", "AHBOT"), ACCESS_SETTINGS)
+ACCESS_COOKIE = "squidbots_gm"
+ACCESS_BUSY = threading.BoundedSemaphore(4)       # each question to the database is a mysql.exe: a visitor cannot start hundreds
+ACCESS_NAMES = {"localhost", os.environ.get("COMPUTERNAME", "localhost").lower()}
+
+
+class SharedHandler(LanHandler):
+    """What the public page serves, and an API where every address names who may ask. Anything else is refused."""
+    timeout = 30
+    server_version, sys_version = "SquidBots", ""
+    # address: (GM level asked, method). Level 0: everyone.
+    GET = {"/api/me": (0, "me"), "/api/armory": (0, "armory"), "/api/armory/status": (0, "armory"),
+           "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (2, "gm_page"), "/api/perf": (3, "perf")}
+    POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (2, "gm_action")}
+
+    def end_headers(self):
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        super().end_headers()
+
+    def _known_host(self):
+        # An address, or this PC's own name: a foreign site cannot point its name here and read the answers.
+        host = (self.headers.get("Host") or "").lower()
+        name = host[1:].split("]")[0] if host.startswith("[") else host.rsplit(":", 1)[0] if ":" in host else host
+        try:
+            ipaddress.ip_address(name)
+            return True
+        except ValueError:
+            return name in ACCESS_NAMES or name in {n + end for n in ACCESS_NAMES for end in (".local", ".lan", ".home")}
+
+    def _token(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == ACCESS_COOKIE:
+                return value
+        return ""
+
+    def _serve(self, routes, body=None):
+        level, work = routes[urllib.parse.urlsplit(self.path).path]
+        ctx = self._realm()
+        if not ACCESS_BUSY.acquire(timeout=10):
+            self._json({"error": "The dashboard is busy. Try again in a moment."}, 503)
+            return
+        try:
+            if ctx not in public_contexts():
+                raise access.Refused("Unknown realm.", 404)
+            who = None
+            if access.at_home(self.client_address[0], self.headers):
+                who = ACCESS.who(self._token(), ctx.db["auth"], ctx.realm.id, use=work == "gm_action")
+            if level and (not who or who[1] < level):
+                raise access.Refused("Sign in with a game master account." if not who else "Your GM level does not allow this.", 403 if who else 401)
+            status, payload, headers = getattr(self, "_" + work)(ctx, who, body)
+        except access.Refused as error:
+            status, payload, headers = error.status, {"error": str(error)}, {}
+        except Exception as error:               # noqa: BLE001  the text may hold paths or SQL: it stays in the dashboard's log
+            print("Shared page failed on %s: %s" % (work, type(error).__name__), flush=True)
+            status, payload, headers = 503, {"error": "The server did not answer."}, {}
+        finally:
+            ACCESS_BUSY.release()
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        for name, value in dict(headers, **{"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
+                                            "Content-Length": str(len(data))}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if not self._known_host():
+            self.send_error(403)
+        elif path in self.GET:
+            self._serve(self.GET)
+        elif path.startswith("/api/"):
+            self.send_error(404)
+        elif re.match(r"^/icons/[A-Za-z0-9_ .-]{1,80}\.png$", path):
+            self._icon(path[len("/icons/"):])
+        elif (path.lstrip("/") or "index.html") in shared_files():
+            leaf = path.lstrip("/") or "index.html"
+            kinds = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8"}
+            end = os.path.splitext(leaf)[1]
+            self._send(shared_files()[leaf], kinds.get(end) or STATIC_TYPES.get(end, "application/octet-stream"))
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        kind = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        # From this page only: a browser always names the page a POST comes from.
+        if not self._known_host() or (self.headers.get("Origin") or "").lower() != "http://" + (self.headers.get("Host") or "").lower():
+            self._json({"error": "This is accepted from the dashboard's own page only."}, 403)
+        elif kind != "application/json":
+            self._json({"error": "expected Content-Type: application/json"}, 415)
+        elif path not in self.POST:
+            self.send_error(404)
+        else:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if not 0 <= length <= 8192:
+                    raise ValueError("too long")
+                body = self._body()
+            except ValueError:
+                self._json({"error": "expected a JSON object"}, 400)
+                return
+            self._serve(self.POST, body)
+
+    # ---- everyone
+    def _me(self, ctx, who, _body):
+        home = access.at_home(self.client_address[0], self.headers)
+        if not who:
+            return 200, {"level": 0, "may": [], "home": home}, {}
+        return 200, {"name": who[0], "level": who[1], "home": home, "may": [a for a in access.KINDS if ACCESS.may(who[1], a)]}, {}
+
+    def _armory(self, ctx, who, _body):
+        url = urllib.parse.urlsplit(self.path)
+        status, payload = armory_answer(ctx, url.path, urllib.parse.parse_qs(url.query))
+        if status == 503:
+            raise RuntimeError("armory")
+        if status == 200 and url.path != "/api/armory/status" and not who:
+            payload = access.public_armory(payload, ACCESS_SETTINGS.get("players", True) is not False)
+            if payload is None:
+                return 404, {"error": "No character by that name."}, {}
+        return status, payload, {}
+
+    def _market(self, ctx, _who, _body):
+        data = dict(ctx.market.get())
+        if data.pop("error", None) and not data.get("totals"):
+            raise RuntimeError("market")
+        return 200, data, {}
+
+    def _login_start(self, ctx, _who, body):
+        if not access.at_home(self.client_address[0], self.headers):
+            raise access.Refused("Sign-in only works from the local network or a VPN.")
+        return 200, ACCESS.challenge(ctx.db["auth"], body.get("account"), self.client_address[0]), {}
+
+    def _login(self, ctx, _who, body):
+        if not access.at_home(self.client_address[0], self.headers):
+            raise access.Refused("Sign-in only works from the local network or a VPN.")
+        token, name, level = ACCESS.sign_in(body.get("id"), body.get("A"), body.get("proof"), self.client_address[0], ctx.realm.id)
+        return 200, {"name": name, "level": level}, {"Set-Cookie": "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (ACCESS_COOKIE, token)}
+
+    def _logout(self, _ctx, _who, _body):
+        ACCESS.sign_out(self._token())
+        return 200, {}, {"Set-Cookie": "%s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" % ACCESS_COOKIE}
+
+    # ---- game masters
+    def _gm_page(self, ctx, who, _body):
+        if not GM_ENABLED:
+            raise access.Refused("The GM tools are turned off on this server.")
+        data = GM.overview(ctx, MONITOR._ra_port(ctx.realm), bool(MONITOR.state(ctx.realm.key).get("running")))
+        zones = _armory_names()[2]
+        for player in data["players"]:
+            player["zoneName"] = zones.get(player["zone"], "")
+            if who[1] < 3:
+                player["account"] = ""
+        data["journal"] = [j for j in data["journal"] if who[1] >= 3 or ACCESS.may(who[1], j.get("action"))]
+        return 200, data, {}
+
+    def _gm_action(self, ctx, who, body):
+        if not GM_ENABLED:
+            raise access.Refused("The GM tools are turned off on this server.")
+        try:
+            ACCESS.check(who, ctx.db, ctx.realm.id, body)
+        except access.Refused as error:
+            GM.write(ctx.realm.key, str(body.get("action"))[:20], str(body.get("action"))[:20], False, str(error), who[0])
+            raise
+        status, payload = answer_or_error(lambda: GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=who[0]))
+        return status, payload, {}
+
+    def _perf(self, ctx, _who, _body):
+        data = dict(MONITOR.series(ctx.realm.key, "week" if "span=week" in self.path else "day"),
+                    realm=ctx.realm.public(), crashes=server_state(ctx), cores=procinfo.cores())
+        data["state"] = {k: v for k, v in (data.get("state") or {}).items() if k != "raError"}
+        return 200, data, {}
+
+
 for _realm in REALMS:
     CONTEXTS.append(Context(_realm))
     BY_KEY[_realm.key] = CONTEXTS[-1]
@@ -2173,6 +2394,13 @@ if __name__ == "__main__":
             print("Public page on the local network: http://<this PC's address>:%d (read-only)" % LAN_PORT, flush=True)
         except OSError as error:                 # port taken or refused: the dashboard itself still runs
             print("Local network page not started on %s:%d: %s" % (LAN_LISTEN, LAN_PORT, error), flush=True)
+    if ACCESS_SETTINGS.get("port"):
+        try:
+            shared = http.server.ThreadingHTTPServer((ACCESS_SETTINGS.get("listen") or "127.0.0.1", int(ACCESS_SETTINGS["port"])), SharedHandler)
+            threading.Thread(target=shared.serve_forever, daemon=True).start()
+            print("Shared page (visitors and game masters): port %d" % int(ACCESS_SETTINGS["port"]), flush=True)
+        except OSError as error:
+            print("Shared page not started: %s" % error, flush=True)
     try:
         server.serve_forever()
     finally:
