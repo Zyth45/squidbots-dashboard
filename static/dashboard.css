@@ -983,3 +983,4 @@ table.mind-memory td { vertical-align: top; }
 .access-error { min-height: 20px; color: var(--bad); }
 [data-page="market"] .card:has([data-ahbot]) { display: var(--ahbot, block); }
 body.shared { --ahbot: none; }
+@media (min-width: 761px) { body.shared .search input { width: 130px; } body.shared .topbar { gap: 8px; } }
