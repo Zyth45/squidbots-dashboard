@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4.3 (for CoA Bots 3.4.3)
+
+- **Shared page (optional, off by default)**: a second page for the other PCs of your network, turned on only when you give it a port ("access": {"port": ...} in dashboard.json). Visitors see the public pages; staff sign in with their game account (the password never leaves the browser: the game's own SRP proof). Moderators (GM level 1) get the tickets, the reports and who is online; game masters (level 2) the GM page and its accounts; administrators (level 3) the server control and Minds.
+- **GM page**: the tickets of the game's help window, the bug-report window's reports (read only), announcements, restart and stop with a countdown that warns the players, and planned restarts (days, hour, warning). A stopped world, or a console that does not answer yet, greys the actions and says why. Each action is written to a journal with who did it.
+- **Accounts**: game masters create player accounts with their level; an administrator may create another administrator. The password is turned into the game's salt and verifier in the browser.
+- **Menu by audience**: Public, Moderator, Game master and Admin groups. Bots, Living world, Economy (the bots' economy with the auction house under it) and Groups & dungeons each have their own entry; "What they do" and the capitals open Living world; Most talkative moved there too, and the Chat page stays on this PC's dashboard only (the live feed). Old links still open the right page.
+- **View as**: on this PC's dashboard, preview the menu each level sees.
+- **Armory front page**: top item level and top achievement points (all, players, bots) in ranked cards, and the last 5 achievements on a character's sheet. Visitors see achievements; gold stays hidden.
+- **Phone view**: the menu becomes a bar that scrolls sideways, and no table or card widens the page.
+- **Fixes**: Minds was empty on the shared page; a visitor's armory sheet did not open; a second dashboard on a port already taken stops with a clear message.
+
 ## 3.4.2 (for CoA Bots 3.4.2)
 
 - **Bots' language (Minds page and Chat page)**: English, Français or Español, each with a small flag drawn in the page (the United States flag for English), the launcher's 3 choices. Bots speak it everywhere, their usual lines and IA MIND+; a player who writes to them in another language is answered in theirs. A realm still at -1 (the old "game client" value) shows English and is left as it is until you pick one; "Apply now" also sends .reload config.
