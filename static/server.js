@@ -35,6 +35,7 @@ const SERVER_WORDS = {
     mkUpdate: "Run a cycle", mkReload: "Reload settings", mkEmptyAh: "Empty its auctions",
     mkEmptyConfirm: "Take down every auction of the auction house bot on this realm?",
     gmConsole: "World console", gmOn: p => "connected · port " + p, gmOffline: "the realm is not running: actions need it online",
+    gmNotReady: "not answering yet", gmNotReadyWhy: "The world console does not answer yet: after a start, it waits for the bots to log in (about 5 minutes). Every action below goes through it, so they wait too. Checked again every minute.",
     gmMessage: "Message to every player", gmAnnounce: "Announce in chat", gmNotify: "Notify on screen", gmSave: "Save every character",
     gmMessageHelp: "Sent as the server, to everyone online on this realm.",
     gmPlayers: "Players", gmPlayersHelp: "Characters of real accounts on this realm (bots and the auction house bot left out), online first.",
@@ -93,6 +94,7 @@ const SERVER_WORDS = {
     mkUpdate: "Lancer un cycle", mkReload: "Relire les réglages", mkEmptyAh: "Vider ses enchères",
     mkEmptyConfirm: "Retirer toutes les enchères du bot de l'hôtel des ventes sur ce royaume ?",
     gmConsole: "Console du monde", gmOn: p => "connectée · port " + p, gmOffline: "le royaume est arrêté : les actions demandent qu'il tourne",
+    gmNotReady: "ne répond pas encore", gmNotReadyWhy: "La console du monde ne répond pas encore : après un démarrage, elle attend que les bots se connectent (environ 5 minutes). Toutes les actions ci-dessous passent par elle et attendent aussi. Nouvel essai chaque minute.",
     gmMessage: "Message à tous les joueurs", gmAnnounce: "Annonce dans le chat", gmNotify: "Notification à l'écran", gmSave: "Sauvegarder tous les personnages",
     gmMessageHelp: "Envoyé au nom du serveur, à tous les joueurs en ligne sur ce royaume.",
     gmPlayers: "Joueurs", gmPlayersHelp: "Personnages des vrais comptes de ce royaume (bots et bot de l'HdV exclus), en ligne d'abord.",
@@ -406,10 +408,11 @@ function renderGm() {
   const pick = (GMDATA.players || []).find(p => p.name === GM_PICK);
   const journal = (GMDATA.journal || []).map(j => '<li class="' + (j.ok ? "ok" : "bad") + '"><span class="when num">' + esc(when(j.ts)) +
     "</span> " + (j.by ? "<b>" + esc(j.by) + "</b> " : "") + "<code>" + esc(j.command) + "</code>" + (j.answer ? '<div class="meta">' + esc(j.answer.slice(0, 220)) + "</div>" : "") + "</li>").join("");
-  const online = !!GMDATA.console;
+  const online = !!GMDATA.console, waiting = online && GMDATA.consoleReady === false;
   host.innerHTML =
-    '<section class="card gm-console"><h2>' + esc(words.gmConsole) + ' <span class="sub"><span class="dot ' + (online ? "" : "off") + '"></span> ' +
-      esc(online ? words.gmOn(GMDATA.raPort) : words.gmOffline) + "</span></h2>" +
+    '<section class="card gm-console"><h2>' + esc(words.gmConsole) + ' <span class="sub"><span class="dot ' + (online && !waiting ? "" : "off") + '"></span> ' +
+      esc(waiting ? words.gmNotReady : online ? words.gmOn(GMDATA.raPort) : words.gmOffline) + "</span></h2>" +
+      (waiting ? '<p class="banner" id="gmNotReady">' + esc(words.gmNotReadyWhy) + "</p>" : "") +
       '<label class="gm-label" for="gmText">' + esc(words.gmMessage) + '</label><textarea id="gmText" rows="2" maxlength="200"></textarea>' +
       '<div class="gm-buttons"><button class="btn" type="button" data-gm="announce">' + esc(words.gmAnnounce) + '</button>' +
       '<button class="btn" type="button" data-gm="notify">' + esc(words.gmNotify) + '</button>' +
@@ -422,6 +425,9 @@ function renderGm() {
         : '<p class="empty">' + esc(words.gmNone) + "</p>") + "</section>" +
     '<section class="card gm-actions">' + (pick ? gmActionsHtml(pick) : '<h2>' + esc(words.gmActions.replace(/\s+$/, "")) + '</h2><p class="empty">' + esc(words.gmPick) + "</p>") +
       '<h2 class="later">' + esc(words.gmJournal) + '</h2><ul class="gm-journal">' + (journal || '<li class="empty">' + esc(words.gmJournalEmpty) + "</li>") + "</ul></section></div>";
+  if (waiting) host.querySelectorAll("[data-gm]").forEach(button => {
+    if (button.dataset.gm !== "cancelstop") { button.disabled = true; button.title = words.gmNotReadyWhy; }
+  });
   const filter = document.getElementById("gmFilter");
   filter.addEventListener("input", () => {
     GM_FILTER = filter.value.trim().toLowerCase();

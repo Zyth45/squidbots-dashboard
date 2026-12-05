@@ -16,6 +16,7 @@ import ipaddress
 import json
 import os
 import re
+import socket
 import struct
 import subprocess
 import threading
@@ -1747,9 +1748,17 @@ def start_command(ctx):
 
 
 def start_again(command, log):
-    """Start the world; the previous one's supervisor may need a minute to end, so a refusal is tried again."""
+    """Start the world; the previous one's supervisor may need a minute to end, so a refusal is tried again. The log
+    keeps every start (one older file past 1 MB)."""
+    try:
+        if os.path.getsize(log) > 1 << 20:
+            os.replace(log, log + ".1")
+    except OSError:
+        pass
     for attempt in range(8):
-        with open(log, "w", encoding="utf-8") as out:
+        with open(log, "a", encoding="utf-8") as out:
+            out.write("\n==== %s · start-world, attempt %d\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), attempt + 1))
+            out.flush()
             done = subprocess.call(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if done == 0:
@@ -1799,10 +1808,14 @@ def account_action(ctx, body, by=None):
 
 def gm_run(ctx, body, by=None):
     if body.get("action") == "newaccount":
-        return account_action(ctx, body, by)
-    if body.get("action") in ("restart", "stop", "cancelstop"):
-        return world_action(ctx, body, by)
-    return GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=by)
+        result = account_action(ctx, body, by)
+    elif body.get("action") in ("restart", "stop", "cancelstop"):
+        result = world_action(ctx, body, by)
+    else:
+        result = GM.run(ctx, MONITOR._ra_port(ctx.realm), body, by=by)
+    if not result.get("ok") and "did not answer in time" in str(result.get("answer") or ""):
+        MONITOR.state(ctx.realm.key)["ra"] = False      # the page greys its buttons now, not at the next minute
+    return result
 
 
 def gm_overview(ctx):
@@ -1810,6 +1823,12 @@ def gm_overview(ctx):
     zones = _armory_names()[2]
     for row in data["players"] + data["tickets"]:
         row["zoneName"] = zones.get(row["zone"], "")
+    # The world's console may not answer for minutes after a start (its bots log in): every action goes through it,
+    # so the page says so before a click. The monitor asks it every minute; a world without the monitor's console
+    # (dashboard.json "console": false) is taken as ready.
+    state = MONITOR.state(ctx.realm.key)
+    data["consoleReady"] = bool(data["console"]) and state.get("ra") is not False
+    data["consoleSince"] = state.get("at") if data["console"] and not data["consoleReady"] else None
     running = COUNTDOWNS.get(ctx.realm.key)
     data["world"] = {"countdown": running.state() if running else None, "delays": countdown.DELAYS,
                      "ready": bool(MONITOR.state(ctx.realm.key).get("running") and (os.name != "nt" or MONITOR.world_pid(ctx.realm))),
@@ -2464,8 +2483,19 @@ for _realm in REALMS:
 PUBLIC_REALMS = set(SETTINGS.get("publicRealms") or ())     # empty: every realm, those created later too
 
 
+class Server(http.server.ThreadingHTTPServer):
+    """A port of its own. Python asks for SO_REUSEADDR, which on Windows lets a second dashboard listen on the same
+    port beside the first: a stop by the port then leaves one running. Exclusive there, so a second start fails."""
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 if __name__ == "__main__":
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = Server(("127.0.0.1", PORT), Handler)
     print("SquidBots dashboard: http://localhost:%d  (Ctrl+C to stop)" % PORT, flush=True)
     if len(REALMS) > 1:
         print("Realms: %s" % ", ".join("%s (%s)" % (r.name, r.key) for r in REALMS), flush=True)
@@ -2478,7 +2508,7 @@ if __name__ == "__main__":
               flush=True)
     if LAN_PORT:
         try:
-            lan = http.server.ThreadingHTTPServer((LAN_LISTEN, LAN_PORT), LanHandler)
+            lan = Server((LAN_LISTEN, LAN_PORT), LanHandler)
             threading.Thread(target=lan.serve_forever, daemon=True).start()
             print("Public page on the local network: http://<this PC's address>:%d (read-only)" % LAN_PORT, flush=True)
         except OSError as error:                 # port taken or refused: the dashboard itself still runs
@@ -2488,7 +2518,7 @@ if __name__ == "__main__":
         listen = ACCESS_SETTINGS.get("listen") or "127.0.0.1"
         for address in listen if isinstance(listen, list) else [listen]:
             try:
-                shared = http.server.ThreadingHTTPServer((address, int(ACCESS_SETTINGS["port"])), SharedHandler)
+                shared = Server((address, int(ACCESS_SETTINGS["port"])), SharedHandler)
                 threading.Thread(target=shared.serve_forever, daemon=True).start()
                 print("Shared page (visitors and game masters): %s:%d" % (address, int(ACCESS_SETTINGS["port"])), flush=True)
             except OSError as error:
