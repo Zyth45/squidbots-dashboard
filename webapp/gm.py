@@ -189,7 +189,7 @@ class Gm:
             answer, ok = str(error), False
         # A refused command answers with the core's own message; the console has no exit code to read. The ticket
         # commands may repeat the ticket, whose words are not the core's: only their first line counts.
-        if ok and REFUSED.search(answer.strip().split("\n")[0] if action.startswith("ticket") else answer):
+        if ok and REFUSED.search((answer.strip().splitlines() or [""])[0] if action.startswith("ticket") else answer):
             ok = False
         # The core answers a command it could not run with its help text: kick, for one, needs the player online.
         if answer.startswith("Syntax:"):
