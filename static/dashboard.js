@@ -571,7 +571,7 @@ document.getElementById("langButton").addEventListener("click", () => {
   applyWords();
   showPage();
   if (LAST) render(LAST);
-  renderFeed();
+  if (typeof renderFeed === "function") renderFeed();          // private page only
   renderRealmSwitch();
 });
 
@@ -1181,28 +1181,7 @@ document.addEventListener("click", async event => {
 // (channels, say, whispers), from the translations in ai_playerbot_texts. No AI involved.
 const BOT_LANG_KEY = "AiPlayerbot.BotTextLocale";
 
-// -1 (the server's default, "the game client") is English: the client exists in English only (user, 02/12)
-const botLangShown = value => (value === "-1" ? "0" : String(value));
-// Small flags drawn here (no image pack): BotTextLocale values, and the alts' en / fr / es
-const BOT_FLAGS = {
-  // English: the United States flag (user, 02/12 16:28), drawn here: 13 stripes, the canton with dots for the stars
-  "0": '<rect width="60" height="40" fill="#b22234"/><path d="M0 4.62H60M0 10.8H60M0 16.9H60M0 23.1H60M0 29.2H60M0 35.4H60" stroke="#fff" stroke-width="3.08"/>'
-    + '<rect width="24" height="21.54" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.4" cy="2.2" r="1"/><circle cx="7.2" cy="2.2" r="1"/><circle cx="12" cy="2.2" r="1"/><circle cx="16.8" cy="2.2" r="1"/><circle cx="21.6" cy="2.2" r="1"/><circle cx="4.8" cy="5.6" r="1"/><circle cx="9.6" cy="5.6" r="1"/><circle cx="14.4" cy="5.6" r="1"/><circle cx="19.2" cy="5.6" r="1"/><circle cx="2.4" cy="9" r="1"/><circle cx="7.2" cy="9" r="1"/><circle cx="12" cy="9" r="1"/><circle cx="16.8" cy="9" r="1"/><circle cx="21.6" cy="9" r="1"/><circle cx="4.8" cy="12.4" r="1"/><circle cx="9.6" cy="12.4" r="1"/><circle cx="14.4" cy="12.4" r="1"/><circle cx="19.2" cy="12.4" r="1"/><circle cx="2.4" cy="15.8" r="1"/><circle cx="7.2" cy="15.8" r="1"/><circle cx="12" cy="15.8" r="1"/><circle cx="16.8" cy="15.8" r="1"/><circle cx="21.6" cy="15.8" r="1"/><circle cx="4.8" cy="19.2" r="1"/><circle cx="9.6" cy="19.2" r="1"/><circle cx="14.4" cy="19.2" r="1"/><circle cx="19.2" cy="19.2" r="1"/></g>',
-  "2": '<rect width="20" height="40" fill="#0055a4"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#ef4135"/>',
-  "6": '<rect width="60" height="40" fill="#aa151b"/><rect y="10" width="60" height="20" fill="#f1bf00"/>',
-};
-const FLAG_OF_LANG = { en: "0", fr: "2", es: "6" };
-function botFlag(value) {
-  const art = BOT_FLAGS[FLAG_OF_LANG[value] || value];
-  return '<svg class="bot-flag" viewBox="0 0 60 40" width="18" height="12" aria-hidden="true"' + (art ? "" : ' style="visibility:hidden"') + ">" + (art || "") + "</svg>";
-}
-// a select marked data-bot-flag keeps the flag just before it in step with its value
-document.addEventListener("change", event => {
-  const select = event.target;
-  if (!select.matches || !select.matches("select[data-bot-flag]")) return;
-  const flag = select.previousElementSibling;
-  if (flag && flag.classList.contains("bot-flag")) flag.outerHTML = botFlag(select.value);
-});
+// botLangShown, botFlag and the flags: in minds.js (the shared page's Minds needs them too).
 
 async function renderBotLang() {
   const host = document.getElementById("botLang");
@@ -1881,7 +1860,7 @@ function classIdOf(name) {
 
 function setFocus(name) {
   FOCUS = name;
-  loadBotChat(name);
+  if (typeof loadBotChat === "function") loadBotChat(name);     // private page only: the public copy has no chat of a bot
   try { sessionStorage.setItem("squidbots-focus", name); } catch (error) { /* ignore */ }
   // Show the continent the bot is on, if the map has a tab for it.
   const bot = LAST ? (LAST.bots || []).find(b => b.n === name) : null;

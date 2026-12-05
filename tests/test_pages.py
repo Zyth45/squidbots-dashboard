@@ -28,6 +28,18 @@ class PagesTest(unittest.TestCase):
         for level in ("1", "2", "3"):
             self.assertRegex(text, r'class="nav-group"[^>]*data-level="%s"[^>]*hidden' % level)
 
+    def test_shared_scripts_call_nothing_the_shared_page_lacks(self):
+        """Minds was empty on the shared page (05/12): it called botLangShown, a private part of dashboard.js."""
+        import re
+        files = squidbots.shared_files()
+        full = open(os.path.join(os.path.dirname(squidbots.__file__), "static", "dashboard.js"), encoding="utf-8").read()
+        declared = re.compile(r"^(?:async\s+)?(?:function\s+(\w+)|(?:const|let|var)\s+(\w+))", re.M)
+        names = lambda text: {a or b for a, b in declared.findall(text)}  # noqa: E731
+        shared = "".join(v.decode("utf-8") for k, v in files.items() if k.endswith(".js"))
+        missing = names(full) - names(shared)
+        shared = re.sub(r'typeof \w+ === "function"\)( \w+\()?', "", shared)    # a call guarded by its typeof is fine
+        self.assertEqual(sorted(n for n in missing if re.search(r"\b%s\b" % n, shared)), [])
+
     def test_armory_tops_for_a_visitor(self):
         from webapp import access
         bot = {"name": "B", "bot": True, "level": 60, "class": "C", "zone": "Z", "value": 70}
