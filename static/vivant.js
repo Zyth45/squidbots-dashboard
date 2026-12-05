@@ -259,6 +259,9 @@ function renderVivant() {
   vbody.innerHTML = parts.map(k => '<div class="vivant-part" data-part="' + k + '">' + (parts.length > 1 ? '<h2 class="part-title">' + esc(w.tabs[k]) + "</h2>" : "") +
     '<div class="vivant-part-body"></div></div>').join("");
   for (const k of parts) vivantPart(k, vbody.querySelector('[data-part="' + k + '"] .vivant-part-body'), w);
+  // Equipment right under Everyone online (the user, 05/12: "important").
+  const gear = vbody.querySelector('[data-part="equipment"]'), spot = document.getElementById("vvAfterEveryone");
+  if (gear && spot) spot.replaceWith(gear);
   if (VIVANT_TAB === "vivant/health") {           // the world's journal, under the health of the world (6 tabs became 5)
     vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + (PUBLIC ? "" : '<div id="vvEvents"></div>'));
     if (!PUBLIC) vivantEvents(document.getElementById("vvEvents"), w);
@@ -268,7 +271,7 @@ function renderVivant() {
   if (q && typing) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
-const VIVANT_VIEWS = { vivant: ["population", "monde", "equipment"], economy: ["economy", "enchanters", "loot"], groups: ["groups"], "vivant/health": ["health"] };
+const VIVANT_VIEWS = { vivant: ["population", "monde", "equipment"], economy: ["economy", "enchanters"], loot: ["loot"], groups: ["groups"], "vivant/health": ["health"] };
 function vivantPart(tab, body, w) {
   const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world" }[tab];   // equipment: the database
   if ((VIVANT.missing || []).includes(topic)) {
@@ -314,7 +317,7 @@ function vivantPopulation(body, w) {
     // Where they are left (the user, 05/12: Overview shows the zones already). Most talkative beside What they do
     // (the user, 05/12: not worth a menu link of its own).
     '<section class="card"><h2>' + esc(W.chatTitle) + ' <span class="sub" id="chatSub"></span></h2><div class="talkers" id="chat"></div></section></div>' +
-    everyoneCard + levelingCard(w, d.leveling);
+    everyoneCard + '<div id="vvAfterEveryone"></div>' + levelingCard(w, d.leveling);
   if (typeof renderChat === "function") renderChat();
   if (d.leveling && document.getElementById("vvHourly")) levelCharts(w, d.leveling);
   dayLines(document.getElementById("vvLevelDays"), w, (VIVANT.gear || {}).days, [["p90", "var(--gold-bright)"], ["p50", "var(--gold)"], ["p10", "#c96b3a"]]

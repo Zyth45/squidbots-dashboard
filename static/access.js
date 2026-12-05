@@ -5,10 +5,14 @@ const ACCESS_WORDS = {
   en: { signIn: "GM sign-in", signOut: "Sign out", title: "GM sign-in", help: "Use your account of the game. Your password is not sent: this page only proves that you know it.",
     account: "Account", password: "Password", go: "Sign in", close: "Close", checking: "Checking…", level: n => "GM level " + n,
     away: "Sign-in only works from the local network or a VPN.", needed: "Sign in with a game master account to open this page.", failed: "The dashboard did not answer.",
+    staff: "Staff", staffHelp: "Moderators, game masters and admins: sign in with your game account.", signedIn: "Signed in",
+    roles: { 1: "Moderator", 2: "Game master", 3: "Administrator" },
     soonTitle: "Coming later", soon: ["The bots' settings from another machine", "Server logs, crash reports and database backups"] },
   fr: { signIn: "Connexion GM", signOut: "Se déconnecter", title: "Connexion GM", help: "Utilise ton compte du jeu. Ton mot de passe n’est pas envoyé : cette page prouve seulement que tu le connais.",
     account: "Compte", password: "Mot de passe", go: "Se connecter", close: "Fermer", checking: "Vérification…", level: n => "GM niveau " + n,
     away: "La connexion marche seulement depuis le réseau local ou un VPN.", needed: "Connecte-toi avec un compte de maître de jeu pour ouvrir cette page.", failed: "Le dashboard n’a pas répondu.",
+    staff: "Équipe", staffHelp: "Modérateurs, MJ et admins : connecte-toi avec ton compte du jeu.", signedIn: "Connecté",
+    roles: { 1: "Modérateur", 2: "Maître de jeu", 3: "Administrateur" },
     soonTitle: "À venir", soon: ["Réglages des bots depuis une autre machine", "Journaux du serveur, rapports de plantage et sauvegardes des bases"] },
 };
 const XW = () => ACCESS_WORDS[lang] || ACCESS_WORDS.en;
@@ -40,6 +44,11 @@ function srpProof(name, password, salt, B) {
 const accessBox = document.createElement("div");
 accessBox.className = "access-box";
 document.getElementById("langButton").before(accessBox);
+// On a computer, the sign-in sits at the bottom of the menu, with who is signed in and Sign out (the user, 05/12: in the
+// top bar it was hard to see that one can sign in). A phone keeps it in the top bar.
+const accessSide = document.createElement("div");
+accessSide.className = "access-side";
+document.querySelector("nav.side").append(accessSide);
 const accessDialog = document.createElement("dialog");
 accessDialog.className = "access-dialog";
 document.body.append(accessDialog);
@@ -48,6 +57,10 @@ function renderAccess() {
   const words = XW();
   accessBox.innerHTML = ME.level ? '<span class="pill"><b>' + esc(ME.name) + '</b> <span class="meta">' + esc(words.level(ME.level)) + '</span></span><button class="btn small" type="button" data-access="out">' + esc(words.signOut) + "</button>"
     : '<button class="btn small gold" type="button" data-access="in">' + esc(words.signIn) + "</button>";
+  accessSide.innerHTML = ME.level
+    ? '<p class="access-who"><i class="dot on" aria-hidden="true"></i><span><b>' + esc(ME.name) + '</b><span class="meta">' +
+      esc(words.signedIn + " · " + (words.roles[ME.level] || words.level(ME.level))) + '</span></span></p><button class="btn small" type="button" data-access="out">' + esc(words.signOut) + "</button>"
+    : '<p class="nav-title">' + esc(words.staff) + '</p><p class="meta">' + esc(words.staffHelp) + '</p><button class="btn gold" type="button" data-access="in">' + esc(words.signIn) + "</button>";
   for (const group of document.querySelectorAll(".nav-group[data-level]")) group.hidden = ME.level < Number(group.dataset.level);
 }
 function openSignIn() {

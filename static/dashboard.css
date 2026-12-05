@@ -1022,6 +1022,18 @@ table.mind-memory td { vertical-align: top; }
 
 /* ---- shared page: GM sign-in (static/access.js) ---- */
 .access-box { display: flex; align-items: center; gap: 8px; }
+/* The sign-in at the bottom of the menu on a computer (05/12); the top bar's stays for phones. */
+.access-side { margin-top: auto; position: sticky; bottom: -18px; padding: 12px 10px 18px; display: flex; flex-direction: column; gap: 8px;
+  border-top: 1px solid var(--hairline); background: linear-gradient(180deg, rgba(3, 9, 14, 0), rgba(3, 9, 14, .96) 18%); }
+.access-side .nav-title { margin: 0; }
+.access-side .meta { margin: 0; font-size: 12px; line-height: 1.35; }
+.access-side .btn { width: 100%; }
+.access-who { display: flex; align-items: center; gap: 9px; margin: 0; }
+.access-who > span { display: flex; flex-direction: column; min-width: 0; }
+.access-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.access-who .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); flex: none; }
+@media (min-width: 761px) { .access-box { display: none; } }
+@media (max-width: 760px) { .access-side { display: none; } }
 .access-dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; }
 .access-dialog h2 { margin: 0 0 8px; }
 .access-dialog label { display: grid; gap: 4px; margin: 12px 0; }

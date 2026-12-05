@@ -78,13 +78,13 @@ const WORDS = {
     locale: "en-GB",
     tagline: "Conquest of Azeroth · bots, live",
     searchBot: "Search a bot", otherLang: "FR",
-    navWorld: "World", navBots: "Bots", navStats: "Stats", navEconomy: "Economy", navGroups: "Groups & dungeons",
+    navWorld: "World", navBots: "Bots", navStats: "Stats", navEconomy: "Economy", navLoot: "Loot", navGroups: "Groups & dungeons",
     navChat: "Chat & Loot", navChatOnly: "Chat", navSettings: "Settings", navArmory: "Armory",
     groupPublic: "Public", groupModerator: "Moderator", groupGm: "Game master", groupAdmin: "Admin",
     navOverview: "Overview", navRankings: "Rankings", navTickets: "Tickets", navReports: "Reports", navOnline: "Who is online",
     navAccounts: "Create account", navActivity: "GM activity", navControl: "Server control", navHealth: "Health", navBotsHealth: "Bots health",
     navRealms: "Realms", navServer: "Server", navMarket: "Auction house", navVivant: "Living world", navGm: "Game master", navMinds: "Minds",
-    pageTitles: { economy: "Economy", groups: "Groups & dungeons", tickets: "Tickets", reports: "Reports from the game", online: "Who is online", accounts: "Create an account", activity: "GM activity",
+    pageTitles: { economy: "Economy", loot: "General loot", groups: "Groups & dungeons", tickets: "Tickets", reports: "Reports from the game", online: "Who is online", accounts: "Create an account", activity: "GM activity",
       control: "Server control", "vivant/health": "Bots health",
       world: "World", bots: "Bots", stats: "Stats", realms: "Realms", server: "Server health", vivant: "Living world",
       market: "Auction house", gm: "Game master tools", minds: "Minds: bots that talk (CoA Mind)",
@@ -210,13 +210,13 @@ const WORDS = {
     locale: "fr-FR",
     tagline: "Conquest of Azeroth · bots en direct",
     searchBot: "Chercher un bot", otherLang: "EN",
-    navWorld: "Monde", navBots: "Bots", navStats: "Statistiques", navEconomy: "Économie", navGroups: "Groupes et donjons",
+    navWorld: "Monde", navBots: "Bots", navStats: "Statistiques", navEconomy: "Économie", navLoot: "Butin", navGroups: "Groupes et donjons",
     navChat: "Chat et butin", navChatOnly: "Chat", navSettings: "Réglages", navArmory: "Armurerie",
     groupPublic: "Public", groupModerator: "Modérateur", groupGm: "Maître de jeu", groupAdmin: "Admin",
     navOverview: "Vue d'ensemble", navRankings: "Classements", navTickets: "Tickets", navReports: "Rapports", navOnline: "Qui est en ligne",
     navAccounts: "Créer un compte", navActivity: "Activité des GM", navControl: "Contrôle du serveur", navHealth: "Santé", navBotsHealth: "Santé des bots",
     navRealms: "Royaumes", navServer: "Serveur", navMarket: "Hôtel des ventes", navVivant: "Monde vivant", navGm: "Maître de jeu", navMinds: "Minds",
-    pageTitles: { economy: "Économie", groups: "Groupes et donjons", tickets: "Tickets", reports: "Rapports du jeu", online: "Qui est en ligne", accounts: "Créer un compte", activity: "Activité des GM",
+    pageTitles: { economy: "Économie", loot: "Butin général", groups: "Groupes et donjons", tickets: "Tickets", reports: "Rapports du jeu", online: "Qui est en ligne", accounts: "Créer un compte", activity: "Activité des GM",
       control: "Contrôle du serveur", "vivant/health": "Santé des bots",
       world: "Monde", bots: "Bots", stats: "Statistiques", realms: "Royaumes", server: "Santé du serveur", vivant: "Monde vivant",
       market: "Hôtel des ventes", gm: "Outils de maître de jeu", minds: "Minds : des bots qui parlent (CoA Mind)",
@@ -372,6 +372,7 @@ const NAV_ICONS = {
   "online": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3 19c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5\"/><circle cx=\"18\" cy=\"8\" r=\"2\"/>",
   "accounts": "<circle cx=\"10\" cy=\"8\" r=\"4\"/><path d=\"M3 20c1.3-3.5 4-5 7-5s5.7 1.5 7 5M19 8v6M16 11h6\"/>",
   "activity": "<path d=\"M4 12h4l2-5 4 10 2-5h4\"/>",
+  "loot": "<path d=\"M6 9h12l-1 11H7Z\"/><path d=\"M9 9V7a3 3 0 0 1 6 0v2\"/><path d=\"M12 13v3\"/>",
   "groups": "<circle cx=\"8\" cy=\"9\" r=\"3\"/><circle cx=\"16\" cy=\"9\" r=\"3\"/><path d=\"M3 19c0-3 2.5-5 5-5s5 2 5 5M11 19c0-3 2.5-5 5-5s5 2 5 5\"/>",
   "armory": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6\"/>",
   "settings": "<path d=\"M18.88 9.87L21.41 10.09L21.41 13.91L18.88 14.13L18.37 15.36L18.37 15.36L20.00 17.30L17.30 20.00L15.36 18.37L14.13 18.88L14.13 18.88L13.91 21.41L10.09 21.41L9.87 18.88L8.64 18.37L8.64 18.37L6.70 20.00L4.00 17.30L5.63 15.36L5.12 14.13L5.12 14.13L2.59 13.91L2.59 10.09L5.12 9.87L5.63 8.64L5.63 8.64L4.00 6.70L6.70 4.00L8.64 5.63L9.87 5.12L9.87 5.12L10.09 2.59L13.91 2.59L14.13 5.12L15.36 5.63L15.36 5.63L17.30 4.00L20.00 6.70L18.37 8.64L18.88 9.87Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\"/>"
@@ -386,7 +387,7 @@ for (const node of document.querySelectorAll(".ico[data-icon]")) {
 const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm", "tickets", "reports", "online", "accounts", "activity", "control"];
 // Views of one page: the GM page shows one part at a time, each its own entry in the menu.
 // economy and groups: Living world parts with a menu entry of their own (the user, 05/12); the auction house sits under economy.
-const VIEWS = { economy: "vivant", groups: "vivant", tickets: "gm", reports: "gm", online: "gm", accounts: "gm", activity: "gm", control: "gm" };
+const VIEWS = { economy: "vivant", loot: "vivant", groups: "vivant", tickets: "gm", reports: "gm", online: "gm", accounts: "gm", activity: "gm", control: "gm" };
 // Pages that read as one, with tabs at their top: [hash, words of the tab].
 const SUBTABS = { overview: [["world", "navWorld"], ["realms", "navRealms"]], rankings: [["stats", "navStats"]],
   control: [["control", "navControl"], ["server", "navHealth"], ["vivant/health", "navBotsHealth"]] };
@@ -416,10 +417,11 @@ function renderSubTabs() {
 function showPage() {
   const wanted = hashParts()[0];
   // Old links to the loot (and a short "#loot") open Living world > General loot.
-  if (wanted === "loot") { location.replace("#economy"); return; }
+  // General loot has its own entry since 05/12 (the user): "#loot", and the old "#vivant/loot".
+  if (wanted === "vivant" && hashParts()[1] === "loot") { location.replace("#loot"); return; }
   // Living world's old tabs, and the auction house (now under Economy).
   const part = hashParts()[1];
-  if (wanted === "market" || (wanted === "vivant" && ["economy", "enchanters", "loot"].includes(part))) { location.replace("#economy"); return; }
+  if (wanted === "market" || (wanted === "vivant" && ["economy", "enchanters"].includes(part))) { location.replace("#economy"); return; }
   if (wanted === "vivant" && part === "groups") { location.replace("#groups"); return; }
   // Chat stays a page of the server's own dashboard (the live feed); elsewhere its old link opens Living world.
   if (wanted === "chat" && !document.querySelector('.nav-link[href="#chat"]')) { location.replace("#vivant"); return; }
