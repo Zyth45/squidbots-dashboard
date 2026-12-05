@@ -10,7 +10,7 @@
 - **Armory front page**: top item level and top achievement points (all, players, bots) in ranked cards, and the last 5 achievements on a character's sheet. Visitors see achievements; gold stays hidden.
 - **Loading**: a page still waiting for its data (PvP, Living world, the armory's tops, the GM pages) says "Loading…" with a small wheel instead of staying blank; Living world, Economy and Groups & dungeons switch at once.
 - **Phone view**: the menu becomes a bar that scrolls sideways, and no table or card widens the page.
-- **Fixes**: Minds was empty on the shared page; a visitor's armory sheet did not open; a second dashboard on a port already taken stops with a clear message; watch-and-restart.ps1 no longer starts a world that was stopped on purpose (it blocked updates), and takes -LogDir and -CrashDir for the repack's layout.
+- **Fixes**: the shared page was not built from the installed files (their line endings); Minds was empty on the shared page; a visitor's armory sheet did not open; a second dashboard on a port already taken stops with a clear message; watch-and-restart.ps1 no longer starts a world that was stopped on purpose (it blocked updates), and takes -LogDir and -CrashDir for the repack's layout.
 
 ## 3.4.2 (for CoA Bots 3.4.2)
 

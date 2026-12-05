@@ -1372,15 +1372,18 @@ def public_files():
     def read(*parts):
         return open(os.path.join(HERE, *parts), "rb").read()
 
-    script = PRIVATE_JS.sub("", read("static", "dashboard.js").decode("utf-8"))
+    def text(*parts):          # the package ships CRLF files: the patterns below are written with LF
+        return read(*parts).decode("utf-8").replace("\r\n", "\n")
+
+    script = PRIVATE_JS.sub("", text("static", "dashboard.js"))
     script = script.replace('const API = "/api/stats";', 'const API = "stats.json";', 1)                    .replace('const PVP_API = "/api/pvp";', 'const PVP_API = "pvp.json";', 1)                    .replace("const PUBLIC = false;", "const PUBLIC = true;", 1)                    .replace('const REALMS_API = "/api/realms";', 'const REALMS_API = "realms.json";', 1)
     style = read("static", "dashboard.css")
-    helpers = SERVER_HELPERS.search(read("static", "server.js").decode("utf-8"))
+    helpers = SERVER_HELPERS.search(text("static", "server.js"))
     if not helpers:
         raise RuntimeError("the helpers of server.js were not found for the public vivant.js")
     living = "/* Helpers of the server pages, for Living world. */\n" + helpers.group(1) + "\n" \
-        + PRIVATE_JS.sub("", read("static", "vivant.js").decode("utf-8"))
-    page = PRIVATE_HTML.sub("", read("index.html").decode("utf-8"))
+        + PRIVATE_JS.sub("", text("static", "vivant.js"))
+    page = PRIVATE_HTML.sub("", text("index.html"))
     # A visitor's browser keeps the old script and style otherwise: name each by its content.
     for name, body in (("dashboard.js", script.encode("utf-8")), ("dashboard.css", style), ("vivant.js", living.encode("utf-8"))):
         page = page.replace('"static/%s"' % name,

@@ -28,6 +28,31 @@ class PagesTest(unittest.TestCase):
         for level in ("1", "2", "3"):
             self.assertRegex(text, r'class="nav-group"[^>]*data-level="%s"[^>]*hidden' % level)
 
+    def test_shared_page_builds_from_crlf_files(self):
+        """The Builder, 05/12: the package ships the files in CRLF, and the shared page was not built from them."""
+        import shutil
+        import tempfile
+        here = tempfile.mkdtemp()
+        source = os.path.dirname(squidbots.__file__)
+        shutil.copytree(os.path.join(source, "static"), os.path.join(here, "static"))
+        shutil.copy(os.path.join(source, "index.html"), here)
+        for name in ["index.html"] + ["static/" + n for n in os.listdir(os.path.join(here, "static")) if n.endswith((".js", ".css"))]:
+            path = os.path.join(here, *name.split("/"))
+            body = open(path, "rb").read().replace(b"\r\n", b"\n")
+            with open(path, "wb") as out:
+                out.write(body.replace(b"\n", b"\r\n"))
+        old_here, old_shared = squidbots.HERE, dict(squidbots._SHARED)
+        try:
+            squidbots.HERE = here
+            squidbots._SHARED.update(key=None, files=None)
+            text = page(squidbots.shared_files())
+        finally:
+            squidbots.HERE = old_here
+            squidbots._SHARED.clear()
+            squidbots._SHARED.update(old_shared)
+            shutil.rmtree(here, ignore_errors=True)
+        self.assertIn('data-group="gm"', text.replace("\r\n", "\n"))
+
     def test_shared_scripts_call_nothing_the_shared_page_lacks(self):
         """Minds was empty on the shared page (05/12): it called botLangShown, a private part of dashboard.js."""
         import re
