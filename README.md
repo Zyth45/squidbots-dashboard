@@ -281,6 +281,8 @@ update, and the disk write runs on a thread of its own. A file older than 60 s i
 
 `watch-and-restart.ps1` checks the worldserver every minute and restarts it after a crash or a
 freeze (a log untouched for five minutes), capturing thread stacks before killing a frozen one.
+A world stopped on purpose (no crash report, no crash in Windows' journal: the launcher, an update, a GM's stop) is
+left stopped, so an update is never blocked.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File watch-and-restart.ps1 -Server C:\my-server\server

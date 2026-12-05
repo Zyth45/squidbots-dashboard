@@ -93,9 +93,11 @@ function Start-World {
 
 Log "watching $Server (a freeze is $FreezeMinutes minutes without a log line)"
 $lastTrim = Get-Date
+$stoppedSaid = $false
 while ($true) {
     Start-Sleep 60
     $world = Get-World
+    if ($world) { $stoppedSaid = $false }
 
     if ($TrimLogs -and ((Get-Date) - $lastTrim).TotalMinutes -ge $TrimEveryMinutes) {
         $lastTrim = Get-Date
@@ -106,12 +108,18 @@ while ($true) {
         $crashes = Get-ChildItem "$Server\Crashes" -Filter *.txt -ErrorAction SilentlyContinue |
             Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-5)
         foreach ($crash in $crashes) { Log "crash: $($crash.Name) ($($crash.Length) bytes)" }
-        if (-not $crashes) { Log 'process gone, with no crash report' }
         $entry = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
             Where-Object { $_.Message -like '*worldserver*' } | Select-Object -First 1
         if ($entry) {
             Log "  faulting module: $(($entry.Message -split "`n" | Select-String 'module' | Select-Object -First 1).ToString().Trim())"
         }
+        # No crash report and no crash in Windows' journal: the world was stopped on purpose (the launcher, an
+        # update, a GM's stop). Starting it again would hold the server's files and make the update fail.
+        if (-not $crashes -and -not $entry) {
+            if (-not $stoppedSaid) { Log 'world stopped on purpose (no crash): not restarted'; $stoppedSaid = $true }
+            continue
+        }
+        $stoppedSaid = $false
         Alert "crash at $(Get-Date -Format 'HH:mm:ss'), the server is being restarted."
         Start-World | Out-Null
         continue
