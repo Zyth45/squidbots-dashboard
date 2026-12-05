@@ -5,11 +5,11 @@ const ACCESS_WORDS = {
   en: { signIn: "GM sign-in", signOut: "Sign out", title: "GM sign-in", help: "Use your account of the game. Your password is not sent: this page only proves that you know it.",
     account: "Account", password: "Password", go: "Sign in", close: "Close", checking: "Checking…", level: n => "GM level " + n,
     away: "Sign-in only works from the local network or a VPN.", needed: "Sign in with a game master account to open this page.", failed: "The dashboard did not answer.",
-    soonTitle: "Coming later", soon: ["Bot minds and settings from another machine", "Server logs, crash reports and database backups"] },
+    soonTitle: "Coming later", soon: ["The bots' settings from another machine", "Server logs, crash reports and database backups"] },
   fr: { signIn: "Connexion GM", signOut: "Se déconnecter", title: "Connexion GM", help: "Utilise ton compte du jeu. Ton mot de passe n’est pas envoyé : cette page prouve seulement que tu le connais.",
     account: "Compte", password: "Mot de passe", go: "Se connecter", close: "Fermer", checking: "Vérification…", level: n => "GM niveau " + n,
     away: "La connexion marche seulement depuis le réseau local ou un VPN.", needed: "Connecte-toi avec un compte de maître de jeu pour ouvrir cette page.", failed: "Le dashboard n’a pas répondu.",
-    soonTitle: "À venir", soon: ["Minds et réglages depuis une autre machine", "Journaux du serveur, rapports de plantage et sauvegardes des bases"] },
+    soonTitle: "À venir", soon: ["Réglages des bots depuis une autre machine", "Journaux du serveur, rapports de plantage et sauvegardes des bases"] },
 };
 const XW = () => ACCESS_WORDS[lang] || ACCESS_WORDS.en;
 let ME = { level: 0, may: [], home: true };
