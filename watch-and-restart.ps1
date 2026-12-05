@@ -9,6 +9,8 @@
 # With no such file, nothing is ever sent anywhere.
 param(
     [string] $Server = (Join-Path $PSScriptRoot "server"),
+    [string] $LogDir = "",                 # the world's LogsDir; empty: <Server>\logs (the repack: <repack>\Core\Logs)
+    [string] $CrashDir = "",              # where crash reports land; empty: <Server>\Crashes
     [int] $FreezeMinutes = 5,
     [string] $Journal = (Join-Path $PSScriptRoot "watch.txt"),
     [string] $WebhookFile = (Join-Path $PSScriptRoot "alerte-discord.txt"),
@@ -19,6 +21,8 @@ param(
     [int] $TrimEveryMinutes = 60
 )
 $ErrorActionPreference = 'Continue'
+if (-not $LogDir) { $LogDir = Join-Path $Server "logs" }
+if (-not $CrashDir) { $CrashDir = Join-Path $Server "Crashes" }
 
 function Log {
     param($text)
@@ -101,11 +105,11 @@ while ($true) {
 
     if ($TrimLogs -and ((Get-Date) - $lastTrim).TotalMinutes -ge $TrimEveryMinutes) {
         $lastTrim = Get-Date
-        foreach ($name in $TrimLogs) { Trim-Log (Join-Path "$Server\logs" $name) $TrimHours }
+        foreach ($name in $TrimLogs) { Trim-Log (Join-Path $LogDir $name) $TrimHours }
     }
 
     if (-not $world) {
-        $crashes = Get-ChildItem "$Server\Crashes" -Filter *.txt -ErrorAction SilentlyContinue |
+        $crashes = Get-ChildItem $CrashDir -Filter *.txt -ErrorAction SilentlyContinue |
             Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-5)
         foreach ($crash in $crashes) { Log "crash: $($crash.Name) ($($crash.Length) bytes)" }
         $entry = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
@@ -125,7 +129,9 @@ while ($true) {
         continue
     }
 
-    $last = (Get-Item "$Server\logs\Server.log").LastWriteTime
+    $log = Get-Item (Join-Path $LogDir "Server.log") -ErrorAction SilentlyContinue
+    if (-not $log) { continue }                       # no Server.log where it was said to be: no freeze check
+    $last = $log.LastWriteTime
     if (((Get-Date) - $last).TotalMinutes -gt $FreezeMinutes) {
         Log "log frozen since $($last.ToString('HH:mm:ss')), pid $($world.Id)"
         if ($StackScript -and (Test-Path $StackScript)) {

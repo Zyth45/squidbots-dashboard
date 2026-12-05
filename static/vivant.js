@@ -305,27 +305,20 @@ function vivantPopulation(body, w) {
   body.innerHTML = topicError(d) + vivantFigures(head.concat([
     h.stuck ? [w.stuck, num(h.stuck.length), ""] : [stuckLabel(w, (stuckDay() || {}).since), (stuckDay() || {}).count || "–", stuckDay() ? (stuckDay().journal ? w.fromEvents : "") : w.soon],
     [w.inBg, num(bgCount), acts.pvp == null || ev ? "" : w.pvpAll(num(acts.pvp))]])) +
-    // What they do and the capitals first (the user, 05/12: "une donnée importante"), then where they are.
+    // What they do and the capitals first (the user, 05/12: "une donnée importante"), Most talkative beside them.
     '<div class="grid two"><section class="card"><h2>' + esc(w.activities) + '</h2><div class="splits" id="vvActFamilies"></div>' +
     fold("acts", w.actDetail, '<div class="splits" id="vvActs"></div>') +
     '<h2 class="later">' + esc(w.capitals) + '</h2><div class="splits" id="vvCaps"></div>' +
     fold("souls", w.settingsLike, '<h2 class="later">' + esc(w.souls) + '</h2><div class="splits" id="vvSouls"></div>' +
       '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section>" +
-    '<section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div>' +
-    // Most talkative, small, under the zones (the user, 05/12: not worth a menu link of its own).
-    '<h2 class="later">' + esc(W.chatTitle) + ' <span class="sub" id="chatSub"></span></h2><div class="talkers" id="chat"></div></section></div>' +
+    // Where they are left (the user, 05/12: Overview shows the zones already). Most talkative beside What they do
+    // (the user, 05/12: not worth a menu link of its own).
+    '<section class="card"><h2>' + esc(W.chatTitle) + ' <span class="sub" id="chatSub"></span></h2><div class="talkers" id="chat"></div></section></div>' +
     everyoneCard + levelingCard(w, d.leveling);
   if (typeof renderChat === "function") renderChat();
-  const sides = z => { const f = z.faction || {}; return f.alliance == null && f.horde == null ? "" : w.alliance + " " + num(f.alliance || 0) + " · " + w.horde + " " + num(f.horde || 0); };
   if (d.leveling && document.getElementById("vvHourly")) levelCharts(w, d.leveling);
   dayLines(document.getElementById("vvLevelDays"), w, (VIVANT.gear || {}).days, [["p90", "var(--gold-bright)"], ["p50", "var(--gold)"], ["p10", "#c96b3a"]]
     .map(l => ({ name: l[0], colour: l[1], get: p => p[l[0]] })), w.levelDays, 30);
-  if (ev && ev.zones && ev.zones.length)
-    rankedList(document.getElementById("vvZones"), ev.zones.map(z => ({ name: z.name || "#" + z.zone, n: all(z), capital: z.capital,
-      who: w.split(num(z.players || 0), num(z.alts || 0), num(z.bots || 0)) })).sort((a, b) => b.n - a.n),
-      { value: r => r.n, unit: "", line2: r => [r.capital ? w.capital : "", r.who].filter(Boolean).join(" · ") });
-  else rankedList(document.getElementById("vvZones"), zones.map(z => ({ name: z.name || "#" + z.zone, bots: z.bots, capital: z.capital, sides: sides(z) })),
-    { value: r => r.bots, unit: "bots", line2: r => [r.capital ? w.capital : "", r.sides].filter(Boolean).join(" · ") });
   const caps = zones.filter(z => z.capital), capHost = document.getElementById("vvCaps");
   if (!caps.length) capHost.innerHTML = '<p class="empty">' + esc(w.noCapital) + "</p>";
   else splitBar(capHost, caps.map((z, i) => ({ label: z.name || "#" + z.zone, count: z.bots,
@@ -469,7 +462,8 @@ function vivantEconomy(body, w) {
     '</td><td class="r meta">' + band(c) + '</td><td class="r">' + count(c.volume_24h) + "</td></tr>").join("");
   const salesRows = sales.map(s => "<tr><td>" + qualityName(s.name || "#" + s.item, s.quality) + '</td><td class="r">' + num(s.count) +
     '</td><td class="r">' + money(s.gold) + "</td></tr>").join("");
-  const craftRows = crafts.map(c => "<tr><td>" + qualityName(c.name || "#" + c.item, c.quality) + '<div class="meta">' + esc(PROFESSIONS[c.skill] || c.skill) +
+  // Ten rows, like the best sellers beside it (the user, 05/12: the long list left a gap on the left); the tile counts them all.
+  const craftRows = crafts.slice(0, 10).map(c => "<tr><td>" + qualityName(c.name || "#" + c.item, c.quality) + '<div class="meta">' + esc(PROFESSIONS[c.skill] || c.skill) +
     '</div></td><td class="r">' + num(c.count) + '</td><td class="r">' + money(c.profit) + "</td></tr>").join("");
   const orderRows = orders.map(o => "<tr><td>" + qualityName(o.name || "#" + o.item, o.quality) + '<div class="meta">' + esc(w.by) + " " + esc(o.bot) + " · " +
     esc(w.forWhom) + " " + esc(o.buyer) + '</div></td><td class="r">' + (o.state === "refused" && !o.price ? "–" : money(o.price)) + '</td><td class="order-' + esc(o.state) + '">' + esc(w.orderState[o.state] || o.state) +
