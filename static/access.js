@@ -121,7 +121,7 @@ function showShared() {
     document.getElementById("mindsPage").innerHTML = PAGE === "minds" ? '<div class="banner">' + esc(XW().needed) + "</div>" : "";
   }
   if (PAGE === "armory") renderArmory();
-  if (PAGE === "vivant") showVivantPage(PAGE);
+  if (PAGE === "vivant" || VIEW === "control") showVivantPage(PAGE);
   if (VIEW === "economy") showServerPage("market");          // the auction house, under the bots' economy
   else if (ME.level && PAGE in GM_PAGES) showServerPage(PAGE);
 }

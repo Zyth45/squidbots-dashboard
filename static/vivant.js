@@ -262,7 +262,7 @@ function renderVivant() {
   // Equipment right under Everyone online (the user, 05/12: "important").
   const gear = vbody.querySelector('[data-part="equipment"]'), spot = document.getElementById("vvAfterEveryone");
   if (gear && spot) spot.replaceWith(gear);
-  if (VIVANT_TAB === "vivant/health") {           // the world's journal, under the health of the world (6 tabs became 5)
+  if (VIVANT_TAB === "vivant/health" || VIVANT_TAB === "control") {           // the world's journal, under the health of the world (6 tabs became 5)
     vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + (PUBLIC ? "" : '<div id="vvEvents"></div>'));
     if (!PUBLIC) vivantEvents(document.getElementById("vvEvents"), w);
   }
@@ -271,13 +271,12 @@ function renderVivant() {
   if (q && typing) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
-const VIVANT_VIEWS = { vivant: ["population", "monde", "equipment"], economy: ["economy", "enchanters"], loot: ["loot"], groups: ["groups"], "vivant/health": ["health"] };
+const VIVANT_VIEWS = { vivant: ["population", "monde", "equipment"], economy: ["economy", "enchanters"], loot: ["loot"], groups: ["groups"], "vivant/health": ["health"], control: ["health"] };
 function vivantPart(tab, body, w) {
   const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world" }[tab];   // equipment: the database
   if ((VIVANT.missing || []).includes(topic)) {
     const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
-    body.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (tab === "health" ? liveLogCard(w) : "");
-    if (tab === "health") showLiveLog(w);
+    body.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>";
   } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, enchanters: vivantEnchanters, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[tab](body, w);
 }
 
@@ -908,19 +907,13 @@ function vivantHealth(body, w) {
   const tickTile = ramp.ramping ? [w.tick, w.ramping, ramp.doneAt ? w.rampLeft(left) : w.rampFoot(num(ramp.online || 0), num(ramp.target || 0))]
     : [w.tick, tick.avg === null || tick.avg === undefined ? "–" : num(tick.avg) + " ms", maxText !== null || tick.max == null ? w.tickFoot(tick.p95 == null ? null : num(tick.p95), maxText)
       : (tick.p95 == null ? "" : "p95 " + num(tick.p95) + " ms · ") + w.maxSinceStart + " " + num(tick.max) + " ms"];
-  body.innerHTML = topicError(d) + vivantFigures([tickTile,
+  // Under Server control (05/12): the tick, the players, the bots online and their curves are the server's health just above;
+  // the stuck bots are the journal's Stuck tab below; the live log is the Logs zone (CoaBots.log).
+  void tickTile; void stuck; void stuckJournal;
+  body.innerHTML = topicError(d) + '<h2 class="part-title">' + esc(w.tabs.health) + "</h2>" + vivantFigures([
     [w.botsCpu, h.bots_us_per_tick ? (cpu.avg / 1000).toFixed(1) + " ms" : "–", h.bots_us_per_tick ? w.botsCpuFoot((cpu.p95 / 1000).toFixed(1)) : "PerfMon off"], [w.build, num(builds) + " µs", w.buildFoot],
-    [h.stuck ? w.stuck : stuckLabel(w, (day || {}).since), stuckCount, h.stuck ? "" : day ? (day.journal ? w.fromEvents : "") : w.soon], [w.players, num(d.players), ""], [w.online, num(d.online), ""]]) +
-    '<div class="grid two"><section class="card"><h2>' + esc(w.tickChart) + '</h2><div class="chart" id="vvTick"></div></section>' +
-    '<section class="card"><h2>' + esc(w.botsChart) + '</h2><div class="chart" id="vvBots"></div></section></div>' +
-    '<div class="grid two"><section class="card">' + fold("strat", w.strategies, '<div id="vvStrat"></div>') + "</section>" +
-    '<section class="card"><h2>' + esc(w.stuckList) + "</h2>" + (!h.stuck ? stuckJournal : stuck ? '<div class="scroll"><table><tbody>' + stuck + "</tbody></table></div>"
-      : '<p class="empty">' + esc(w.noStuck) + "</p>") + '<p class="meta">' + esc(w.actionsSoon) + "</p></section></div>" +
-    liveLogCard(w);
-  showLiveLog(w);
-  const points = h.history || [];
-  lineChart(document.getElementById("vvTick"), points.filter(p => p.tick != null), { value: p => p.tick, label: w.tickChart, unit: " ms", waiting: w.curveWait });
-  lineChart(document.getElementById("vvBots"), points.filter(p => p.online != null), { value: p => p.online, label: w.botsChart, unit: "", color: "var(--accent)", waiting: w.curveWait });
+    [h.stuck ? w.stuck : stuckLabel(w, (day || {}).since), stuckCount, h.stuck ? "" : day ? (day.journal ? w.fromEvents : "") : w.soon]]) +
+    '<section class="card">' + fold("strat", w.strategies, '<div id="vvStrat"></div>') + "</section>";
   if (!h.by_strategy_us) { document.getElementById("vvStrat").innerHTML = '<p class="empty">' + esc(w.perfOff) + "</p>"; return; }
   rankedList(document.getElementById("vvStrat"), h.by_strategy_us.map(s => ({ name: s.name, us: s.us })),
     { value: r => r.us, unit: "µs", line2: () => "" });
@@ -957,7 +950,7 @@ document.addEventListener("click", event => {
 
 function showVivantPage(page) {
   clearInterval(vivantTimer);
-  if (page !== "vivant") return;
+  if (page !== "vivant" && !(page === "gm" && typeof VIEW === "string" && VIEW === "control")) return;
   if (VIVANT) renderVivant();       // Living world, Economy, Groups: drawn at once from what is there, then read again
   loadVivant();
   vivantTimer = setInterval(() => { if (!document.hidden) loadVivant(); }, 15000);

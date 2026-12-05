@@ -260,6 +260,7 @@ CHAT_FORMS = [
     (re.compile(r"^tells (party|raid|bg) with leader [^:]+?: (.*)$"), "party", lambda m: m.group(1)),
     (re.compile(r"^sends raid warning raid with leader [^:]+?: (.*)$"), "party", "raid warning"),
     (re.compile(r'^tells guild "(.*?)": (.*)$'), "guild", lambda m: m.group(1)),
+    (re.compile(r"^says in guild: (.*)$"), "guild", None),        # the bots' own guild lines (CoA Bots)
     (re.compile(r'^tells guild\.officer "(.*?)": (.*)$'), "guild", lambda m: m.group(1) + " officers"),
     (re.compile(r"^tells channel ([^:]+): (.*)$"), "channel", lambda m: m.group(1)),
     (re.compile(r"^tells ([^:]+?): (.*)$"), "whisper", None),     # older cores' whisper form
@@ -343,14 +344,87 @@ def read_chat_tail(path, limit=100, keep=None, start=CHAT_FIRST_READ, cap=CHAT_T
             window *= 2
 
 
-def chat_feed(limit=100, kind=None, q=None, bot=None, path=None):
-    """GET /api/chat: the newest chat lines, filtered, at most 500."""
+def chat_feed(limit=100, kind=None, q=None, bot=None, path=None, hide=None, private=False):
+    """GET /api/chat: the newest chat lines, filtered, at most 500. `hide`: names whose lines are left out (the bots, for
+    "players only"); `private`: the whispers are kept (below an administrator the shared page leaves them out)."""
     try:
         limit = int(limit)
     except (TypeError, ValueError):
         limit = 100
     limit = max(1, min(500, limit))
-    return {"lines": read_chat_tail(path or CHAT_LOG, limit, chat_filter(kind, q, bot))}
+    test = chat_filter(kind, q, bot)
+    hidden = {name.lower() for name in hide or ()}
+    keep = lambda entry: (test(entry) and (private or entry["kind"] != "whisper")  # noqa: E731
+                          and entry["speaker"].lower() not in hidden)
+    return {"lines": read_chat_tail(path or CHAT_LOG, limit, keep), "whispers": bool(private)}
+
+
+BOT_NAMES_EVERY = 600      # seconds: the bots' names, for the chat's "players only"
+
+
+def bot_names(ctx):
+    """The names of the realm's bot characters (random bots and the auction house's), read every 10 minutes."""
+    cached = getattr(ctx, "_bot_names", None)
+    if cached and time.time() - cached[0] < BOT_NAMES_EVERY:
+        return cached[1]
+    rows = mysql("SELECT c.name FROM {characters}.characters c JOIN {auth}.account a ON a.id = c.account "
+                 "WHERE a.username LIKE '{bots}' OR a.username LIKE 'AHBOT%'".format(bots=ctx.bot_like, **ctx.db))
+    names = {row[0] for row in rows if row}
+    ctx._bot_names = (time.time(), names)
+    return names
+
+
+def chat_answer(ctx, query, private):
+    """/api/chat for a query string: ?limit, kind, q, bot, players=1 (no bot's line)."""
+    first = lambda key: (query.get(key) or [None])[0]  # noqa: E731
+    hide = bot_names(ctx) if first("players") == "1" else None
+    return chat_feed(first("limit") or 100, first("kind"), first("q"), first("bot"), path=ctx.chat_log, hide=hide, private=private)
+
+
+BAD_LINE = re.compile(r"error|warn|fail|crash|assert|exception", re.I)
+SERVER_LOG_LINES = 1000    # the most lines one answer gives
+SERVER_LOG_TAIL = 4 * 1024 * 1024
+
+
+def server_logs(ctx, query):
+    """GET /api/serverlogs: the realm's journals (*.log of its log folder) and the end of one of them, newest line first.
+    ?file=<a name of that list>, q (a case-insensitive search), limit. No other path can be asked: only the listed names."""
+    folder = ctx.realm.logs
+    files = []
+    try:
+        for name in sorted(os.listdir(folder), key=str.lower):
+            path = os.path.join(folder, name)
+            if name.lower().endswith(".log") and os.path.isfile(path):
+                stat = os.stat(path)
+                files.append({"name": name, "size": stat.st_size, "at": int(stat.st_mtime)})
+    except OSError:
+        return {"files": [], "error": "The log folder cannot be read."}
+    first = lambda key: (query.get(key) or [None])[0]  # noqa: E731
+    wanted = first("file") or ("Server.log" if any(f["name"] == "Server.log" for f in files) else files[0]["name"] if files else None)
+    out = {"files": files, "file": None, "lines": []}
+    if not wanted or wanted not in {f["name"] for f in files}:
+        return out
+    try:
+        limit = max(1, min(SERVER_LOG_LINES, int(first("limit") or 300)))
+    except ValueError:
+        limit = 300
+    search = (first("q") or "").strip().lower()
+    bad = first("only") == "bad"                   # errors and warnings only
+    with open(os.path.join(folder, wanted), "rb") as handle:
+        handle.seek(0, os.SEEK_END)
+        size = handle.tell()
+        handle.seek(max(0, size - SERVER_LOG_TAIL))
+        lines = handle.read().decode("utf-8", "replace").splitlines()
+    if size > SERVER_LOG_TAIL:
+        lines = lines[1:]                          # the first line may be cut in half
+    found = []
+    for line in reversed(lines):
+        if line.strip() and (not search or search in line.lower()) and (not bad or BAD_LINE.search(line)):
+            found.append(line[:2000])
+            if len(found) >= limit:
+                break
+    out.update(file=wanted, lines=found)
+    return out
 
 
 # Zone names, from the worldserver's own AreaTable.dbc: characters.zone holds an area id.
@@ -2071,7 +2145,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/api/live":
             self._send(live_status_body(ctx), "application/json; charset=utf-8")
         elif path == "/api/chat":
-            self._json(chat_feed(first("limit") or 100, first("kind"), first("q"), first("bot"), path=ctx.chat_log))
+            status, payload = answer_or_error(lambda: chat_answer(ctx, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query), True))
+            self._json(payload, status)
+        elif path == "/api/serverlogs":
+            status, payload = answer_or_error(lambda: server_logs(ctx, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)))
+            self._json(payload, status)
         elif path in ("/api/armory", "/api/armory/status", "/api/armory/character", "/api/armory/top"):
             status, payload = armory_answer(ctx, path, query)
             self._json(payload, status)
@@ -2328,9 +2406,9 @@ SHARED_PAGES = (("armory", "navArmory", "armory"), ("market", "navMarket", "mark
                 ("gm", "navGm", "gmPage"), ("minds", "navMinds", "mindsPage"))
 # The menu's groups of the shared page, by the GM level that opens them (webapp/access.py checks every request again).
 SHARED_GROUPS = (("moderator", "groupModerator", 1, (("tickets", "tickets", "navTickets", ""), ("reports", "reports", "navReports", ""),
-                                                     ("online", "online", "navOnline", ""))),
+                                                     ("online", "online", "navOnline", ""), ("livechat", "chat", "navLiveChat", ""))),
                  ("gm", "groupGm", 2, (("gm", "gm", "navGm", ""), ("accounts", "accounts", "navAccounts", ""), ("activity", "activity", "navActivity", ""))),
-                 ("admin", "groupAdmin", 3, (("control", "server", "navControl", ' data-tabs="control server"'), ("minds", "minds", "navMinds", ""))))
+                 ("admin", "groupAdmin", 3, (("control", "server", "navControl", ""), ("minds", "minds", "navMinds", ""))))
 _SHARED = {"key": None, "files": {}}
 
 
@@ -2395,7 +2473,8 @@ class SharedHandler(LanHandler):
     # address: (GM level asked, method). Level 0: everyone.
     GET = {"/api/me": (0, "me"), "/api/armory": (0, "armory"), "/api/armory/status": (0, "armory"),
            "/api/armory/character": (0, "armory"), "/api/armory/top": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (1, "gm_page"),
-           "/api/perf": (3, "perf"), "/api/vivant": (0, "vivant"), "/api/minds": (3, "minds_get")}
+           "/api/perf": (3, "perf"), "/api/vivant": (0, "vivant"), "/api/minds": (3, "minds_get"),
+           "/api/chat": (1, "chat"), "/api/serverlogs": (3, "server_logs")}
     # Minds: the settings and the two console lines; testing an address stays on the server's own page.
     POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (1, "gm_action"),
             "/api/minds/settings": (3, "minds_action"), "/api/minds/reload": (3, "minds_action"), "/api/minds/forget": (3, "minds_action")}
@@ -2498,6 +2577,14 @@ class SharedHandler(LanHandler):
         if not who:
             return 200, {"level": 0, "may": [], "home": home}, {}
         return 200, {"name": who[0], "level": who[1], "home": home, "may": [a for a in access.KINDS if ACCESS.may(who[1], a)]}, {}
+
+    def _chat(self, ctx, who, _body):
+        # The whispers: administrators only, or the level "whispers" names in "access" (1 to 3).
+        private = who[1] >= access.levels(ACCESS_SETTINGS)["whispers"]
+        return 200, chat_answer(ctx, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query), private), {}
+
+    def _server_logs(self, ctx, _who, _body):
+        return 200, server_logs(ctx, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)), {}
 
     def _armory(self, ctx, who, _body):
         url = urllib.parse.urlsplit(self.path)

@@ -1071,3 +1071,9 @@ body.viewing-as nav.side { box-shadow: inset -3px 0 0 var(--gold-bright); }
 .top-value { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; flex: none; }
 .top-value b { color: var(--gold-bright, #f2c264); font-size: 1.1em; font-variant-numeric: tabular-nums; }
 .top-columns h2 { margin-top: 0; }
+
+/* Live chat (moderators) and the server's logs (Server control), 05/12 */
+.livechat .toolbar, .logs-zone .toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+.livechat label.check, .logs-zone label.check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.logs-zone .logs-lines { max-height: 520px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; margin: 0; }
+.logs-zone .log-warn { color: #e0b040; }

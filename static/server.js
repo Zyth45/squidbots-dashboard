@@ -202,7 +202,8 @@ function renderPerf() {
     [words.srvCrashes, num(crashes.crashes24h || 0), words.srvCrashesFoot(crashes.lastCrash), crashes.crashes24h ? "bad" : ""],
   ];
   const status = state.running ? "running" : state.starting ? "starting" : state.disabled ? "disabled" : "stopped";
-  const banner = !state.running ? '<div class="banner">' + esc(state.starting ? words.srvStarting : words.srvStopped) + "</div>"
+  const banner = !state.running && VIEW !== "control" ?   // Server control says it once, above its actions
+    '<div class="banner">' + esc(state.starting ? words.srvStarting : words.srvStopped) + "</div>"
     : state.ra === false ? '<div class="banner">' + esc(words.srvConsoleOff + (state.raError || "")) + "</div>" : "";
   const hints = perfHints(state, points, crashes).map(h => '<li class="hint ' + h[0] + '">' + esc(h[1]) + "</li>").join("");
   const events = (PERF.events || []).slice().reverse().slice(0, 14).map(e =>
@@ -458,7 +459,7 @@ function gmShowView() {
   const view = typeof VIEW === "string" && typeof VIEWS === "object" && VIEWS[VIEW] === "gm" ? VIEW : "gm";
   for (const node of host.children) {
     if (node.dataset.view) node.hidden = node.dataset.view !== view;
-    if (node.classList.contains("gm-why")) node.hidden = view === "gm";
+    if (node.classList.contains("gm-why")) node.hidden = view === "gm" || view === "livechat";   // the live chat asks no console
   }
 }
 
@@ -640,17 +641,192 @@ document.addEventListener("click", async event => {
   if (again) { again.textContent = keep; again.className = keepClass; }
 });
 
+/* ---------------- live chat (moderators) and the server's logs (administrators) ---------------- */
+// Zones of their own, beside the GM page: its drawing every 10 s leaves them alone. The live chat is the GM page's
+// "livechat" view; the logs end Server control. The server checks each level again (webapp/access.py).
+const ZONE_WORDS = {
+  en: { chatTitle: "Live chat", chatHelp: "What is said in the game, newest first, read again every 5 s.",
+    chatPlayers: "Players only (no bots)", chatPlayersHelp: "Your alts are on players' accounts: they stay in the list.",
+    chatAll: "All", chatSay: "Say & yell", chatWhisper: "Whispers", chatChannels: "Channels, party, guild", chatSearch: "Search a name or a word",
+    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatTo: n => "to " + n, chatNoWhispers: "Whispers: administrators only.",
+    chatKinds: { say: "say", yell: "yell", whisper: "whisper", party: "party", guild: "guild", channel: "channel", offscreen: "emote", other: "other" },
+    logsTitle: "Server logs", logsHelp: "The end of one of the server's journals, newest line at the bottom.", logsSearch: "Filter the lines",
+    logsBad: "Errors and warnings only", logsAuto: "Read again every 15 s", logsLines: n => n + " lines", logsNone: "No line.",
+    logsNoFile: "The server has written no journal yet.", logsRead: "Read", size: n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB" },
+  fr: { chatTitle: "Chat en direct", chatHelp: "Ce qui se dit en jeu, le plus récent en haut, relu toutes les 5 s.",
+    chatPlayers: "Joueurs seulement (sans les bots)", chatPlayersHelp: "Vos alts sont sur des comptes de joueurs : elles restent dans la liste.",
+    chatAll: "Tout", chatSay: "Dire et crier", chatWhisper: "Chuchotements", chatChannels: "Canaux, groupe, guilde", chatSearch: "Chercher un nom ou un mot",
+    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatTo: n => "à " + n, chatNoWhispers: "Chuchotements : administrateurs seulement.",
+    chatKinds: { say: "dit", yell: "crie", whisper: "chuchote", party: "groupe", guild: "guilde", channel: "canal", offscreen: "emote", other: "autre" },
+    logsTitle: "Journaux du serveur", logsHelp: "La fin d'un des journaux du serveur, la ligne la plus récente en bas.", logsSearch: "Filtrer les lignes",
+    logsBad: "Erreurs et alertes seulement", logsAuto: "Relire toutes les 15 s", logsLines: n => n + " lignes", logsNone: "Aucune ligne.",
+    logsNoFile: "Le serveur n'a encore écrit aucun journal.", logsRead: "Lire", size: n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " Ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo" },
+};
+const ZW = () => ZONE_WORDS[lang] || ZONE_WORDS.en;
+const LIVECHAT = { kind: "", q: "", players: false, lines: null, whispers: true, key: "", asked: 0, timer: null };
+const LOGS = { file: "", q: "", bad: false, auto: true, limit: 300, data: null, asked: 0, timer: null };
+
+function zone(id, page) {
+  let host = document.getElementById(id);
+  const main = document.querySelector('.page[data-page="' + page + '"]');
+  if (!host && main) {
+    host = document.createElement("div");
+    host.id = id;
+    main.append(host);
+  }
+  return host;
+}
+
+function showZones() {
+  const chat = zone("liveChatZone", "gm"), logs = zone("logsZone", "vivant");
+  const chatOn = typeof VIEW === "string" && VIEW === "livechat", logsOn = typeof VIEW === "string" && VIEW === "control";
+  clearInterval(LIVECHAT.timer);
+  clearInterval(LOGS.timer);
+  if (chat) { chat.hidden = !chatOn; if (chatOn) { drawLiveChat(); loadLiveChat(); LIVECHAT.timer = setInterval(() => { if (!document.hidden) loadLiveChat(); }, 5000); } }
+  if (logs) { logs.hidden = !logsOn; if (logsOn) { drawLogs(); loadLogs(); LOGS.timer = setInterval(() => { if (!document.hidden && LOGS.auto) loadLogs(); }, 15000); } }
+}
+
+function drawLiveChat() {
+  const host = document.getElementById("liveChatZone"), words = ZW();
+  if (!host) return;
+  const kinds = [["", words.chatAll], ["say,yell", words.chatSay], ["whisper", words.chatWhisper], ["channel,party,guild", words.chatChannels]];
+  host.innerHTML = '<section class="card livechat"><h2>' + esc(words.chatTitle) + ' <span class="sub">' + esc(words.chatHelp) + "</span></h2>" +
+    '<div class="toolbar"><div class="tabs" role="tablist">' + kinds.map(([kind, text]) => '<button role="tab" type="button" data-livechat-kind="' + kind + '" aria-selected="' +
+      (kind === LIVECHAT.kind) + '">' + esc(text) + "</button>").join("") + "</div>" +
+    '<input id="liveChatQ" type="search" autocomplete="off" placeholder="' + esc(words.chatSearch) + '" aria-label="' + esc(words.chatSearch) + '" value="' + esc(LIVECHAT.q) + '">' +
+    '<label class="check" title="' + esc(words.chatPlayersHelp) + '"><input type="checkbox" id="liveChatPlayers"' + (LIVECHAT.players ? " checked" : "") + "> " + esc(words.chatPlayers) + "</label></div>" +
+    '<p class="meta" id="liveChatWhispers" hidden>' + esc(words.chatNoWhispers) + '</p><div class="feed" id="liveChatLines"></div></section>';
+  drawLiveChatLines();
+}
+
+function drawLiveChatLines() {
+  const host = document.getElementById("liveChatLines"), words = ZW();
+  if (!host) return;
+  document.getElementById("liveChatWhispers").hidden = LIVECHAT.whispers;
+  if (!LIVECHAT.lines) { host.innerHTML = typeof loadingHtml === "function" ? loadingHtml() : ""; return; }
+  if (LIVECHAT.lines.error) { host.innerHTML = '<p class="banner">' + esc(LIVECHAT.lines.error) + "</p>"; return; }
+  if (!LIVECHAT.lines.length) { host.innerHTML = '<p class="empty">' + esc(LIVECHAT.kind || LIVECHAT.q || LIVECHAT.players ? words.chatQuiet : words.chatNone) + "</p>"; return; }
+  host.innerHTML = "<table><tbody>" + LIVECHAT.lines.map(line => '<tr class="chat-' + esc(line.kind) + '">' +
+    '<td class="meta num feed-time" title="' + esc(line.at || "") + '">' + esc(line.at ? line.at.slice(11, 19) : "") + "</td>" +
+    '<td class="feed-who"><span class="name">' + esc(line.speaker) + "</span></td>" +
+    '<td class="feed-kind">' + esc(line.channel || words.chatKinds[line.kind] || line.kind) + "</td>" +
+    '<td class="feed-text">' + (line.target ? '<span class="meta">' + esc(words.chatTo(line.target)) + "</span> " : "") + esc(line.text) + "</td></tr>").join("") + "</tbody></table>";
+}
+
+async function loadLiveChat() {
+  const asked = ++LIVECHAT.asked;
+  const params = new URLSearchParams({ limit: "150" });
+  if (LIVECHAT.kind) params.set("kind", LIVECHAT.kind);
+  if (LIVECHAT.q) params.set("q", LIVECHAT.q);
+  if (LIVECHAT.players) params.set("players", "1");
+  let answer;
+  try {
+    const reply = await fetch("/api/chat?" + params, { cache: "no-store" });
+    answer = await reply.json();
+  } catch (error) { answer = { error: String(error) }; }
+  if (asked !== LIVECHAT.asked) return;
+  LIVECHAT.whispers = answer.whispers !== false;
+  const lines = Array.isArray(answer.lines) ? answer.lines : { error: answer.error || "?" };
+  const key = JSON.stringify(lines);
+  if (key === LIVECHAT.key && LIVECHAT.lines) return;
+  LIVECHAT.key = key;
+  LIVECHAT.lines = lines;
+  drawLiveChatLines();
+}
+
+function drawLogs() {
+  const host = document.getElementById("logsZone"), words = ZW();
+  if (!host) return;
+  const data = LOGS.data || {}, files = data.files || [];
+  const pick = '<select id="logsFile" aria-label="' + esc(words.logsTitle) + '">' + files.map(f => '<option value="' + esc(f.name) + '"' + (f.name === (data.file || LOGS.file) ? " selected" : "") + ">" +
+    esc(f.name + " · " + words.size(f.size) + " · " + ago(f.at)) + "</option>").join("") + "</select>";
+  const lines = '<select id="logsLimit">' + [100, 300, 1000].map(n => '<option value="' + n + '"' + (n === LOGS.limit ? " selected" : "") + ">" + esc(words.logsLines(n)) + "</option>").join("") + "</select>";
+  host.innerHTML = '<section class="card logs-zone"><h2>' + esc(words.logsTitle) + ' <span class="sub">' + esc(words.logsHelp) + "</span></h2>" +
+    '<div class="toolbar">' + pick + lines + '<input id="logsQ" type="search" autocomplete="off" placeholder="' + esc(words.logsSearch) + '" aria-label="' + esc(words.logsSearch) + '" value="' + esc(LOGS.q) + '">' +
+    '<label class="check"><input type="checkbox" id="logsBad"' + (LOGS.bad ? " checked" : "") + "> " + esc(words.logsBad) + "</label>" +
+    '<label class="check"><input type="checkbox" id="logsAuto"' + (LOGS.auto ? " checked" : "") + "> " + esc(words.logsAuto) + "</label></div>" +
+    '<pre class="livelog logs-lines" id="logsLines"></pre></section>';
+  drawLogLines();
+}
+
+function drawLogLines() {
+  const pre = document.getElementById("logsLines"), words = ZW();
+  if (!pre) return;
+  const data = LOGS.data;
+  if (!data) { pre.innerHTML = typeof loadingHtml === "function" ? loadingHtml() : ""; return; }
+  if (data.error && !(data.lines || []).length) { pre.textContent = data.error; return; }
+  if (!(data.files || []).length) { pre.textContent = words.logsNoFile; return; }
+  const lines = (data.lines || []).slice().reverse();
+  pre.innerHTML = lines.length ? lines.map(l => /error|fail|crash|assert|exception/i.test(l) ? '<span class="log-bad">' + esc(l) + "</span>"
+    : /warn/i.test(l) ? '<span class="log-warn">' + esc(l) + "</span>" : esc(l)).join("\n") : esc(words.logsNone);
+  pre.scrollTop = pre.scrollHeight;
+}
+
+async function loadLogs() {
+  const asked = ++LOGS.asked;
+  const params = new URLSearchParams({ limit: String(LOGS.limit) });
+  if (LOGS.file) params.set("file", LOGS.file);
+  if (LOGS.q) params.set("q", LOGS.q);
+  if (LOGS.bad) params.set("only", "bad");
+  let answer;
+  try {
+    const reply = await fetch("/api/serverlogs?" + params, { cache: "no-store" });
+    answer = await reply.json();
+  } catch (error) { answer = { error: String(error) }; }
+  if (asked !== LOGS.asked) return;
+  const before = JSON.stringify((LOGS.data || {}).files || []);
+  LOGS.data = answer;
+  if (answer.file) LOGS.file = answer.file;
+  if (before !== JSON.stringify(answer.files || [])) {           // a new size or a new file: the list again, the typing kept
+    const typing = document.activeElement && document.activeElement.id === "logsQ";
+    drawLogs();
+    if (typing) { const q = document.getElementById("logsQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  } else drawLogLines();
+}
+
+let zoneTyping = null;
+document.addEventListener("click", event => {
+  const kind = event.target.closest("[data-livechat-kind]");
+  if (!kind) return;
+  LIVECHAT.kind = kind.dataset.livechatKind;
+  LIVECHAT.lines = null;
+  drawLiveChat();
+  loadLiveChat();
+});
+document.addEventListener("input", event => {
+  const id = event.target.id;
+  if (id !== "liveChatQ" && id !== "logsQ") return;
+  clearTimeout(zoneTyping);
+  zoneTyping = setTimeout(() => {
+    if (id === "liveChatQ") { LIVECHAT.q = event.target.value.trim(); loadLiveChat(); }
+    else { LOGS.q = event.target.value.trim(); loadLogs(); }
+  }, 300);
+});
+document.addEventListener("change", event => {
+  const id = event.target.id;
+  if (id === "liveChatPlayers") { LIVECHAT.players = event.target.checked; LIVECHAT.lines = null; drawLiveChatLines(); loadLiveChat(); }
+  if (id === "logsFile") { LOGS.file = event.target.value; LOGS.data = Object.assign({}, LOGS.data, { lines: null }); loadLogs(); }
+  if (id === "logsLimit") { LOGS.limit = Number(event.target.value); loadLogs(); }
+  if (id === "logsBad") { LOGS.bad = event.target.checked; loadLogs(); }
+  if (id === "logsAuto") LOGS.auto = event.target.checked;
+});
+
 /* ------------------------------------------------------------- page switch ---- */
+let healthTimer = null;
 function showServerPage(page) {
   clearInterval(perfTimer);
+  clearInterval(healthTimer);
+  if (page === "gm" && VIEW === "control") { loadPerf(); healthTimer = setInterval(() => { if (!document.hidden) loadPerf(); }, 30000); }
+  showZones();
   if (page === "server") { loadPerf(); perfTimer = setInterval(() => { if (!document.hidden) loadPerf(); }, 30000); }
   if (page === "market") loadMarket();
   if (page === "gm") { gmShowView(); loadGm(); perfTimer = setInterval(() => { if (!document.hidden && !gmBusy()) loadGm(); }, 10000); }
 }
 
 document.getElementById("langButton").addEventListener("click", () => {
-  if (PAGE === "server") renderPerf();
+  if (PAGE === "server" || VIEW === "control") renderPerf();
   if (PAGE === "market" || VIEW === "economy") renderMarket();
   if (PAGE === "gm") renderGm();
+  showZones();
 });
 showServerPage(VIEW === "economy" ? "market" : PAGE);

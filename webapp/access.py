@@ -32,7 +32,7 @@ KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revi
          "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
          "money": "gifts", "items": "gifts", "ticketanswer": "tickets", "ticketnote": "tickets", "ticketclose": "tickets",
          "restart": "world", "stop": "world", "cancelstop": "world", "schedule": "world", "newaccount": "accounts"}
-LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2}
+LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 3}   # whispers: who reads them in the live chat
 LOWEST = 1                  # a moderator (1) signs in: the tickets and the reports from the game are theirs
 CREATES = {2: 0, 3: 3}                  # the highest level of a new account, by the GM's own (an administrator may make one: a server without a desktop has no other way)
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")
@@ -67,7 +67,7 @@ def levels(settings):
     """The level each kind of action asks for: 2 or 3 (the tickets: 1 to 3), whatever dashboard.json says."""
     out = dict(LEVELS)
     for kind in out:
-        if kind != "world" and settings.get(kind) in ((1, 2, 3) if kind == "tickets" else (2, 3)):   # the world: administrators only
+        if kind != "world" and settings.get(kind) in ((1, 2, 3) if kind in ("tickets", "whispers") else (2, 3)):   # the world: administrators only
             out[kind] = settings[kind]
     return out
 

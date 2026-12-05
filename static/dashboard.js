@@ -81,10 +81,10 @@ const WORDS = {
     navWorld: "World", navBots: "Bots", navStats: "Stats", navEconomy: "Economy", navLoot: "Loot", navGroups: "Groups & dungeons",
     navChat: "Chat & Loot", navChatOnly: "Chat", navSettings: "Settings", navArmory: "Armory",
     groupPublic: "Public", groupModerator: "Moderator", groupGm: "Game master", groupAdmin: "Admin",
-    navOverview: "Overview", navRankings: "Rankings", navTickets: "Tickets", navReports: "Reports", navOnline: "Who is online",
+    navOverview: "Overview", navRankings: "Rankings", navTickets: "Tickets", navReports: "Reports", navOnline: "Who is online", navLiveChat: "Live chat",
     navAccounts: "Create account", navActivity: "GM activity", navControl: "Server control", navHealth: "Health", navBotsHealth: "Bots health",
     navRealms: "Realms", navServer: "Server", navMarket: "Auction house", navVivant: "Living world", navGm: "Game master", navMinds: "Minds",
-    pageTitles: { economy: "Economy", loot: "General loot", groups: "Groups & dungeons", tickets: "Tickets", reports: "Reports from the game", online: "Who is online", accounts: "Create an account", activity: "GM activity",
+    pageTitles: { economy: "Economy", loot: "General loot", groups: "Groups & dungeons", tickets: "Tickets", reports: "Reports from the game", online: "Who is online", livechat: "Live chat", accounts: "Create an account", activity: "GM activity",
       control: "Server control", "vivant/health": "Bots health",
       world: "World", bots: "Bots", stats: "Stats", realms: "Realms", server: "Server health", vivant: "Living world",
       market: "Auction house", gm: "Game master tools", minds: "Minds: bots that talk (CoA Mind)",
@@ -213,10 +213,10 @@ const WORDS = {
     navWorld: "Monde", navBots: "Bots", navStats: "Statistiques", navEconomy: "Économie", navLoot: "Butin", navGroups: "Groupes et donjons",
     navChat: "Chat et butin", navChatOnly: "Chat", navSettings: "Réglages", navArmory: "Armurerie",
     groupPublic: "Public", groupModerator: "Modérateur", groupGm: "Maître de jeu", groupAdmin: "Admin",
-    navOverview: "Vue d'ensemble", navRankings: "Classements", navTickets: "Tickets", navReports: "Rapports", navOnline: "Qui est en ligne",
+    navOverview: "Vue d'ensemble", navRankings: "Classements", navTickets: "Tickets", navReports: "Rapports", navOnline: "Qui est en ligne", navLiveChat: "Chat en direct",
     navAccounts: "Créer un compte", navActivity: "Activité des GM", navControl: "Contrôle du serveur", navHealth: "Santé", navBotsHealth: "Santé des bots",
     navRealms: "Royaumes", navServer: "Serveur", navMarket: "Hôtel des ventes", navVivant: "Monde vivant", navGm: "Maître de jeu", navMinds: "Minds",
-    pageTitles: { economy: "Économie", loot: "Butin général", groups: "Groupes et donjons", tickets: "Tickets", reports: "Rapports du jeu", online: "Qui est en ligne", accounts: "Créer un compte", activity: "Activité des GM",
+    pageTitles: { economy: "Économie", loot: "Butin général", groups: "Groupes et donjons", tickets: "Tickets", reports: "Rapports du jeu", online: "Qui est en ligne", livechat: "Chat en direct", accounts: "Créer un compte", activity: "Activité des GM",
       control: "Contrôle du serveur", "vivant/health": "Santé des bots",
       world: "Monde", bots: "Bots", stats: "Statistiques", realms: "Royaumes", server: "Santé du serveur", vivant: "Monde vivant",
       market: "Hôtel des ventes", gm: "Outils de maître de jeu", minds: "Minds : des bots qui parlent (CoA Mind)",
@@ -387,10 +387,12 @@ for (const node of document.querySelectorAll(".ico[data-icon]")) {
 const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm", "tickets", "reports", "online", "accounts", "activity", "control"];
 // Views of one page: the GM page shows one part at a time, each its own entry in the menu.
 // economy and groups: Living world parts with a menu entry of their own (the user, 05/12); the auction house sits under economy.
-const VIEWS = { economy: "vivant", loot: "vivant", groups: "vivant", tickets: "gm", reports: "gm", online: "gm", accounts: "gm", activity: "gm", control: "gm" };
+const VIEWS = { economy: "vivant", loot: "vivant", groups: "vivant", tickets: "gm", reports: "gm", online: "gm", livechat: "gm", accounts: "gm", activity: "gm", control: "gm" };
+// Server control is one page since 05/12 (the user: the control, Health and Bots health had too much in common, and the
+// tabs hid them): the GM page's control part, then the server's health (page "server"), then the bots' (Living world's).
+const ALSO = { control: ["server", "vivant"] };
 // Pages that read as one, with tabs at their top: [hash, words of the tab].
-const SUBTABS = { overview: [["world", "navWorld"], ["realms", "navRealms"]], rankings: [["stats", "navStats"]],
-  control: [["control", "navControl"], ["server", "navHealth"], ["vivant/health", "navBotsHealth"]] };
+const SUBTABS = { overview: [["world", "navWorld"], ["realms", "navRealms"]], rankings: [["stats", "navStats"]] };
 const PAGES = ["realms", "world", "bots", "stats", "chat", "pvp", "server", "vivant", "market", "gm", "minds", "settings", "armory"]
   .concat(Object.keys(VIEWS)).filter(page => !PUBLIC || !PRIVATE_PAGES.includes(page));
 if (PUBLIC) {
@@ -423,13 +425,21 @@ function showPage() {
   const part = hashParts()[1];
   if (wanted === "market" || (wanted === "vivant" && ["economy", "enchanters"].includes(part))) { location.replace("#economy"); return; }
   if (wanted === "vivant" && part === "groups") { location.replace("#groups"); return; }
+  // Health and Bots health are in Server control now.
+  if ((wanted === "server" || (wanted === "vivant" && part === "health")) && document.querySelector('.nav-link[href="#control"]')) { location.replace("#control"); return; }
   // Chat stays a page of the server's own dashboard (the live feed); elsewhere its old link opens Living world.
   if (wanted === "chat" && !document.querySelector('.nav-link[href="#chat"]')) { location.replace("#vivant"); return; }
   VIEW = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
   if (VIEW === "vivant" && hashParts()[1] === "health") VIEW = "vivant/health";
   PAGE = VIEWS[VIEW] || VIEW.split("/")[0];
   // Economy shows the auction house under the bots' economy, where the page has one (the server's own and the shared page).
-  for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE && !(VIEW === "economy" && page.dataset.page === "market");
+  const also = ALSO[VIEW] || [];
+  for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE && !(VIEW === "economy" && page.dataset.page === "market") && !also.includes(page.dataset.page);
+  if (also.length) {                     // in the order the page reads: the control first
+    const first = document.querySelector('.page[data-page="' + PAGE + '"]');
+    let after = first;
+    for (const name of also) { const page = document.querySelector('.page[data-page="' + name + '"]'); if (page && first) { after.after(page); after = page; } }
+  }
   for (const link of document.querySelectorAll(".nav-link")) {
     const also = (link.dataset.tabs || "").split(" ").concat(VIEW === "vivant/health" && link.getAttribute("href") === "#control" ? ["vivant/health"] : []);
     if (link.getAttribute("href") === "#" + VIEW || also.includes(VIEW)) {
