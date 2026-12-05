@@ -29,10 +29,10 @@ LEVEL_FOR = 10              # the account's level is read again this often: a de
 # What each action of webapp/gm.py asks for. An action missing here is refused: the GM level of an account, the auction
 # house bot and whatever comes later stay on the server's own PC.
 KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revive": "moderate", "unstuck": "moderate",
-         "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
+         "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "bans", "unban": "bans", "level": "gifts",
          "money": "gifts", "items": "gifts", "ticketanswer": "tickets", "ticketnote": "tickets", "ticketclose": "tickets", "reportclose": "tickets", "reportopen": "tickets",
          "restart": "world", "stop": "world", "cancelstop": "world", "schedule": "world", "newaccount": "accounts"}
-LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 1}   # whispers in the live chat: the staff, to act on abuse (the user, 05/12)
+LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 1, "bans": 2}   # whispers in the live chat: the staff, to act on abuse (the user, 05/12)
 LOWEST = 1                  # a moderator (1) signs in: the tickets and the reports from the game are theirs
 CREATES = {2: 0, 3: 3}                  # the highest level of a new account, by the GM's own (an administrator may make one: a server without a desktop has no other way)
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")
@@ -233,6 +233,14 @@ class Access:
                 raise Refused("Pick a character in the list.", 400)
             rows = self.query("SELECT account FROM %s.characters WHERE guid = %d" % (db["characters"], int(guid)))
         elif action in ON_AN_ACCOUNT:
+            if not body.get("account") and re.match(r"^[0-9]{1,10}$", str(body.get("guid") or "")):
+                # A game master (2) does not see the players' account names: the ban names the character, the
+                # account comes from it here.
+                found = self.query("SELECT a.username FROM {a}.account a JOIN {c}.characters c ON c.account = a.id WHERE c.guid = {g}".format(
+                    a=db["auth"], c=db["characters"], g=int(body["guid"])))
+                if not found:
+                    raise Refused("Unknown player.", 404)
+                body["account"] = found[0][0]
             name = str(body.get("account") or "").strip().upper()
             if not NAME.match(name):
                 raise Refused("An account name is letters, digits and _ only.", 400)
