@@ -52,7 +52,7 @@ const VIVANT_WORDS = {
     king: n => "leader at " + n + " % health", stepOf: (a, b) => "step " + a + "/" + b, assaultAt: "assault",
     realNow: "Real groups in instances", simNow: "Simulated dungeons", bgNow: "Battlegrounds and arenas", bgSimOff: "Simulated battlegrounds: off.", bgSimTitle: "Simulated",
     noRealBg: "Nobody in a battleground or an arena right now.", lastReal: "Last real runs", lastSim: "Last simulated runs",
-    lootTitle: "Loot: the bots' latest finds", lootLevel: (c, l) => c + " · level " + l,
+    lootTitle: "Loot: the bots' latest finds", lootSim: "simulated", lootLevel: (c, l) => c + " · level " + l,
     fate: { looted: "in the bag", equipped: "worn", unworn: "unworn", listed: "at the auction house", sold: "sold", expired: "auction expired",
       vendor: "sold to a vendor", disenchanted: "disenchanted", destroyed: "destroyed", unknown: "unknown" },
     fateBy: { player: "to a player", bot: "to a bot", ahbot: "to the AH bot" },
@@ -157,7 +157,7 @@ const VIVANT_WORDS = {
     king: n => "chef à " + n + " % de vie", stepOf: (a, b) => "étape " + a + "/" + b, assaultAt: "assaut",
     realNow: "Groupes réels en instance", simNow: "Donjons simulés", bgNow: "Champs de bataille et arènes", bgSimOff: "BG simulés : coupés.", bgSimTitle: "Simulés",
     noRealBg: "Personne en champ de bataille ou en arène en ce moment.", lastReal: "Derniers runs réels", lastSim: "Derniers runs simulés",
-    lootTitle: "Butin : les dernières trouvailles des bots", lootLevel: (c, l) => c + " · niveau " + l,
+    lootTitle: "Butin : les dernières trouvailles des bots", lootSim: "simulé", lootLevel: (c, l) => c + " · niveau " + l,
     fate: { looted: "au sac", equipped: "porté", unworn: "retiré", listed: "à l’hôtel des ventes", sold: "vendu", expired: "enchère expirée",
       vendor: "vendu au marchand", disenchanted: "désenchanté", destroyed: "détruit", unknown: "inconnu" },
     fateBy: { player: "à un joueur", bot: "à un bot", ahbot: "au bot de l’HV" },
@@ -844,7 +844,7 @@ function lootCard(w, loot) {
     "</select></div>";
   const rows = shown.map(r => "<tr><td>" + qualityName(r.item, r.quality) + (r.count > 1 ? " x" + r.count : "") +
     '<div class="meta">ilvl ' + r.ilvl + lootFate(w, r.fate) + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
-    "</div></td><td>" + (r.map === undefined ? '<span class="meta">' + esc(w.lootWorld) + "</span>" : esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "")) +
+    "</div></td><td>" + (r.map === undefined ? '<span class="meta">' + esc(w.lootWorld) + "</span>" : esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "") + (r.sim ? ' <span class="meta">' + esc(w.lootSim) + "</span>" : "")) +
     (r.bossName ? '<div class="meta">' + esc(r.bossName) + "</div>" : "") + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
   const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
     '<p class="empty">' + esc(w.lootNone) + "</p>";
