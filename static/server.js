@@ -7,7 +7,7 @@ const SERVER_WORDS = {
     srvTick: "Server tick", srvTickFoot: "mean of the last updates", srvPlayers: "Players online",
     srvBots: "Bots online", srvRam: "Memory", srvRamFoot: m => "peak today " + m, srvCpu: "Processor",
     srvCpuFoot: (core, machine) => core + " of one core · " + machine + " of the PC", srvCrashes: "Crashes, 24 h",
-    srvCrashesFoot: last => (last ? "last " + last : "none"), srvUptime: "Up for", srvStopped: "This realm's worldserver is not running.",
+    srvCrashesFoot: last => (last ? "last " + last : "none"), srvUptime: "Up for", srvVersion: v => (v.bots ? "CoA Bots " + v.bots : "repack of " + v.repack) + (v.core ? ", core " + v.core : "") + (v.built ? ", built " + v.built : ""), srvStopped: "This realm's worldserver is not running.",
     srvStarting: "The worldserver is starting: the world opens in a moment.",
     srvConsoleOff: "The world console does not answer: tick and players are unknown. ",
     srvHealth: "Health", srvCharts: "Over time", srvDay: "24 hours", srvWeek: "7 days", srvEvents: "Events",
@@ -74,7 +74,7 @@ const SERVER_WORDS = {
     srvTick: "Tick serveur", srvTickFoot: "moyenne des dernières mises à jour", srvPlayers: "Joueurs en ligne",
     srvBots: "Bots en ligne", srvRam: "Mémoire", srvRamFoot: m => "pic du jour " + m, srvCpu: "Processeur",
     srvCpuFoot: (core, machine) => core + " d'un cœur · " + machine + " du PC", srvCrashes: "Plantages, 24 h",
-    srvCrashesFoot: last => (last ? "dernier " + last : "aucun"), srvUptime: "En ligne depuis", srvStopped: "Le worldserver de ce royaume est arrêté.",
+    srvCrashesFoot: last => (last ? "dernier " + last : "aucun"), srvUptime: "En ligne depuis", srvVersion: v => (v.bots ? "CoA Bots " + v.bots : "repack du " + v.repack) + (v.core ? ", cœur " + v.core : "") + (v.built ? ", compilé le " + v.built : ""), srvStopped: "Le worldserver de ce royaume est arrêté.",
     srvStarting: "Le worldserver démarre : le monde ouvre dans un instant.",
     srvConsoleOff: "La console du monde ne répond pas : tick et joueurs inconnus. ",
     srvHealth: "Santé", srvCharts: "Dans le temps", srvDay: "24 heures", srvWeek: "7 jours", srvEvents: "Événements",
@@ -214,7 +214,7 @@ function renderPerf() {
   host.innerHTML = banner +
     '<section class="card server-head mode-' + esc((PERF.realm || {}).mode || REALM) + '"><span class="gem big" aria-hidden="true"></span>' +
       "<div><h2>" + esc((PERF.realm || {}).name || "") + ' <span class="state-badge ' + status + '">' + esc(W.realmState[status]) + "</span></h2>" +
-      '<div class="meta">' + (state.uptime ? esc(words.srvUptime + " " + state.uptime) + " · " : "") +
+      '<div class="meta">' + (PERF.version ? esc(words.srvVersion(PERF.version)) + " · " : "") + (state.uptime ? esc(words.srvUptime + " " + state.uptime) + " · " : "") +
       (PERF.every ? esc(words.srvSampling(PERF.every)) : esc(words.srvOff)) + (state.pid ? " · pid " + state.pid : "") + "</div></div></section>" +
     '<div class="figures">' + tiles.map(t => '<div class="figure ' + (t[3] || "") + '"><div class="label">' + esc(t[0]) +
       '</div><div class="value num">' + esc(t[1]) + '</div><div class="foot">' + esc(t[2]) + "</div></div>").join("") + "</div>" +

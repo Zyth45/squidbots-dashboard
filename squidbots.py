@@ -819,6 +819,30 @@ def server_state(ctx):
     return state
 
 
+_VERSION = {"key": None, "value": None}
+
+
+def server_version(root=None):
+    """The server's version, read from its files so that it shows with the world stopped too: CoA Bots' release.json
+    (version, core revision, build date), else the repack's RELEASE.json (release date, core revision). None without."""
+    root = ROOT if root is None else root
+    paths = [os.path.join(root or "", "CoA-Bots", "release.json"), os.path.join(root or "", "RELEASE.json")]
+    key = tuple(os.path.getmtime(p) if os.path.exists(p) else 0 for p in paths)
+    if key == _VERSION["key"] and root == ROOT:
+        return _VERSION["value"]
+    value = None
+    bots, repack = _load(paths[0], {}), _load(paths[1], {})
+    revision = lambda data, *names: next((str(data[n])[:8] for n in names if isinstance(data.get(n), str) and data[n]), "")  # noqa: E731
+    if isinstance(bots, dict) and isinstance(bots.get("version"), str):
+        value = {"bots": bots["version"][:20], "core": revision(bots, "botsCoreRevision", "sourceRevision"),
+                 "built": str(bots.get("built") or "")[:16]}
+    elif isinstance(repack, dict) and (repack.get("releaseDate") or repack.get("mainRevision")):
+        value = {"repack": str(repack.get("releaseDate") or "")[:10], "core": revision(repack, "mainRevision", "sourceRevision")}
+    if root == ROOT:
+        _VERSION.update(key=key, value=value)
+    return value
+
+
 def recent_crashes(folders, since):
     """Dates of the crash reports written after `since` in those folders."""
     return [os.path.getmtime(f) for folder in folders
@@ -2263,7 +2287,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/api/perf":
             ctx.vivant.watch_world()
             self._json(dict(MONITOR.series(ctx.realm.key, "week" if first("span") == "week" else "day"),
-                            realm=ctx.realm.public(), crashes=server_state(ctx), cores=procinfo.cores()))
+                            realm=ctx.realm.public(), crashes=server_state(ctx), cores=procinfo.cores(), version=server_version()))
         elif path == "/api/market":
             self._json(ctx.market.get())
         elif path == "/api/vivant":
@@ -2814,7 +2838,7 @@ class SharedHandler(LanHandler):
 
     def _perf(self, ctx, _who, _body):
         data = dict(MONITOR.series(ctx.realm.key, "week" if "span=week" in self.path else "day"),
-                    realm=ctx.realm.public(), crashes=server_state(ctx), cores=procinfo.cores())
+                    realm=ctx.realm.public(), crashes=server_state(ctx), cores=procinfo.cores(), version=server_version())
         data["state"] = {k: v for k, v in (data.get("state") or {}).items() if k != "raError"}
         return 200, data, {}
 

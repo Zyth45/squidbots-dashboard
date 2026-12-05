@@ -210,6 +210,22 @@ class ZonesTest(unittest.TestCase):
         for action in ("reportclose", "reportopen"):
             self.assertEqual(access.KINDS[action], "tickets")                    # a moderator closes a report
 
+    def test_server_version_from_its_files(self):
+        """Shown on Server control with the world stopped too (05/12): CoA Bots' release.json, else the repack's."""
+        import json as _json
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(squidbots.server_version(root))
+            with open(os.path.join(root, "RELEASE.json"), "w", encoding="utf-8") as out:
+                _json.dump({"releaseDate": "2026-12-03", "mainRevision": "3164c0f4953adbb9"}, out)
+            self.assertEqual(squidbots.server_version(root), {"repack": "2026-12-03", "core": "3164c0f4"})
+            os.makedirs(os.path.join(root, "CoA-Bots"))
+            with open(os.path.join(root, "CoA-Bots", "release.json"), "w", encoding="utf-8") as out:
+                _json.dump({"version": "3.4.3", "built": "2026-12-05 13:02", "botsCoreRevision": "3164c0f4953adbb9"}, out)
+            self.assertEqual(squidbots.server_version(root), {"bots": "3.4.3", "core": "3164c0f4", "built": "2026-12-05 13:02"})
+            with open(os.path.join(root, "CoA-Bots", "release.json"), "w", encoding="utf-8") as out:
+                out.write("{broken")
+            self.assertEqual(squidbots.server_version(root)["repack"], "2026-12-03")
+
     def test_shared_routes(self):
         self.assertEqual(squidbots.SharedHandler.GET["/api/chat"], (1, "chat"))
         self.assertEqual(squidbots.SharedHandler.GET["/api/serverlogs"], (3, "server_logs"))
