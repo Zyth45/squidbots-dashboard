@@ -1020,3 +1020,11 @@ body.shared { --ahbot: none; }
 /* View as (this machine's page): the select beside the language button, and a gold edge while it previews another menu. */
 select.view-as { width: auto; padding: 4px 8px; font-size: 12px; }
 body.viewing-as nav.side { box-shadow: inset -3px 0 0 var(--gold-bright); }
+
+/* The armory's front page: two top-10 columns. */
+.top-list { list-style: none; counter-reset: top; margin: 0; padding: 0; }
+.top-list li { counter-increment: top; }
+.top-list a { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--hairline); }
+.top-list a::before { content: counter(top); width: 1.6em; text-align: right; color: var(--text-muted, #999); font-variant-numeric: tabular-nums; }
+.top-list .top-value { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.top-columns h2 { margin-top: 0; }

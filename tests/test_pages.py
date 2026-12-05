@@ -28,6 +28,20 @@ class PagesTest(unittest.TestCase):
         for level in ("1", "2", "3"):
             self.assertRegex(text, r'class="nav-group"[^>]*data-level="%s"[^>]*hidden' % level)
 
+    def test_armory_tops_for_a_visitor(self):
+        from webapp import access
+        bot = {"name": "B", "bot": True, "level": 60, "class": "C", "zone": "Z", "value": 70}
+        player = {"name": "P", "bot": False, "level": 60, "class": "C", "online": True, "hours": 9, "value": 80}
+        top = {"at": 1, "every": 600, "unit": "points", "itemLevel": {"all": [player, bot], "players": [player], "bots": [bot]},
+               "achievements": {"all": [player], "players": [player], "bots": []}}
+        seen = access.public_armory(top)
+        self.assertNotIn("achievements", seen)                    # a visitor sees no one's achievements
+        self.assertEqual([c["name"] for c in seen["itemLevel"]["all"]], ["P", "B"])
+        self.assertNotIn("hours", seen["itemLevel"]["all"][0])     # a player's time played stays private
+        hidden = access.public_armory(top, players=False)
+        self.assertEqual([c["name"] for c in hidden["itemLevel"]["all"]], ["B"])
+        self.assertEqual(hidden["itemLevel"]["players"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

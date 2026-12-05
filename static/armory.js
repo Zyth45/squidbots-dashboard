@@ -11,6 +11,9 @@ const ARMORY_WORDS = {
   en: {
     fullPage: "Full page",
     hint: "Type the start of a character name (two letters at least).", none: "No character by that name.",
+    topItemLevel: "Top item level", topAchievements: "Top achievement points", topAchievementCount: "Top achievements",
+    topAll: "All", topPlayers: "Players", topBots: "Bots", topNone: "Nobody yet.", topBotsNoAchievements: "The bots earn no achievements.",
+    topEvery: (at, min) => "as of " + at + ", read again every " + min + " min", topIlvlHelp: "Average item level worn, 10 pieces at least.",
     bot: "bot", hoursPlayed: h => h + " h played", seeOnMap: "See on the map", guildNone: "no guild",
     loading: "Loading…", failed: "The dashboard did not answer.", level: "Level",
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
@@ -26,7 +29,7 @@ const ARMORY_WORDS = {
     statsTitle: "Stats", statsSaved: "Saved by the server at the character's last save.",
     statsGear: "Added up from the gear: the server does not save this character's stats (see How it works).",
     professions: "Professions", noProfessions: "No profession yet.",
-    achievements: "Achievements", earned: n => n + " earned", points: n => n + " points", noAchievements: "None yet.",
+    achievements: "Latest achievements", earned: n => n + " earned", points: n => n + " points", noAchievements: "None yet.",
     gold: "Gold", goldNow: "on the character, as of its last save",
     goldCurve: n => "One value a day, " + n + (n === 1 ? " day" : " days") + " so far (90 kept).",
     goldNoCurve: "The curve fills in from the dashboard's first survey of the day (once an hour).",
@@ -59,6 +62,9 @@ const ARMORY_WORDS = {
   fr: {
     fullPage: "Page complète",
     hint: "Tapez le début d'un nom de personnage (deux lettres au moins).", none: "Aucun personnage de ce nom.",
+    topItemLevel: "Meilleur niveau d'objet", topAchievements: "Meilleurs points de hauts faits", topAchievementCount: "Le plus de hauts faits",
+    topAll: "Tous", topPlayers: "Joueurs", topBots: "Bots", topNone: "Personne pour l'instant.", topBotsNoAchievements: "Les bots n'obtiennent pas de hauts faits.",
+    topEvery: (at, min) => "au " + at + ", relu toutes les " + min + " min", topIlvlHelp: "Niveau d'objet moyen porté, 10 pièces au moins.",
     bot: "bot", hoursPlayed: h => h + " h jouées", seeOnMap: "Voir sur la carte", guildNone: "sans guilde",
     loading: "Chargement…", failed: "Le dashboard n'a pas répondu.", level: "Niveau",
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
@@ -74,7 +80,7 @@ const ARMORY_WORDS = {
     statsTitle: "Caractéristiques", statsSaved: "Enregistrées par le serveur à la dernière sauvegarde du personnage.",
     statsGear: "Additionnées depuis l'équipement : le serveur n'enregistre pas les caractéristiques de ce personnage (voir Comment ça marche).",
     professions: "Métiers", noProfessions: "Aucun métier pour l'instant.",
-    achievements: "Hauts faits", earned: n => n + " obtenus", points: n => n + " points", noAchievements: "Aucun pour l'instant.",
+    achievements: "Derniers hauts faits", earned: n => n + " obtenus", points: n => n + " points", noAchievements: "Aucun pour l'instant.",
     gold: "Or", goldNow: "sur le personnage, à sa dernière sauvegarde",
     goldCurve: n => "Une valeur par jour, " + n + (n === 1 ? " jour" : " jours") + " pour l’instant (90 gardés).",
     goldNoCurve: "La courbe se remplit dès le premier relevé du jour du dashboard (une fois par heure).",
@@ -123,7 +129,8 @@ function renderArmory() {
   host.innerHTML = '<section class="card"><h2>' + esc(W.pageTitles.armory) + "</h2>"
     + '<div id="armoryNotes"></div>'
     + '<input id="armorySearch" type="search" autocomplete="off" class="wide-input">'
-    + '<div id="armoryResults"><p class="empty"></p></div></section>' + armoryHow("search");
+    + '<div id="armoryResults"><p class="empty"></p></div></section>'
+    + '<section class="card" id="armoryTops"></section>' + armoryHow("search");
   const input = document.getElementById("armorySearch");
   input.placeholder = AW().hint;
   input.value = sessionGet("squidbots-armory") || "";
@@ -132,6 +139,7 @@ function renderArmory() {
     armoryTimer = setTimeout(searchArmory, 300);
   });
   searchArmory();
+  loadTops();
   armoryApi("/status").then(status => {
     const notes = document.getElementById("armoryNotes");
     if (!notes) return;
@@ -161,6 +169,42 @@ async function searchArmory() {
     + (c.bot ? '<div class="meta">' + esc(c.zone || "") + "</div>" : "")
     + "</a>").join("") + "</div>";
 }
+
+// The front page's tops (the server reads them every 10 minutes): who to open without knowing a name.
+let ARMORY_TOP = null, ARMORY_TOP_KIND = sessionGet("squidbots-armory-top") || "all";
+async function loadTops() {
+  ARMORY_TOP = await armoryApi("/top");
+  renderTops();
+}
+function renderTops() {
+  const host = document.getElementById("armoryTops"), words = AW(), data = ARMORY_TOP;
+  if (!host || !data) return;
+  if (data.error) { host.innerHTML = '<p class="empty bad-text">' + esc(data.error) + "</p>"; return; }
+  const kinds = [["all", words.topAll], ["players", words.topPlayers], ["bots", words.topBots]];
+  const list = (rows, unit, empty) => rows.length ? '<ol class="top-list">' + rows.map(c =>
+      '<li><a class="link" href="#armory/' + encodeURIComponent(c.name) + '">' + factionDot(c.faction) + "<b>" + esc(c.name) + "</b>"
+      + (c.bot ? '<span class="badge">' + esc(words.bot) + "</span>" : "") + '<span class="meta">' + esc(c.class) + " · " + c.level + "</span>"
+      + '<span class="top-value">' + num(c.value) + (unit ? " " + esc(unit) : "") + "</span></a></li>").join("") + "</ol>"
+    : '<p class="empty">' + esc(empty) + "</p>";
+  const column = (title, sub, rows, unit, empty) => '<div><h2>' + esc(title) + "</h2>" + (sub ? '<p class="meta">' + esc(sub) + "</p>" : "")
+    + list(rows, unit, empty) + "</div>";
+  const achievements = data.achievements ? data.achievements[ARMORY_TOP_KIND] || [] : null;
+  const at = new Date(data.at * 1000).toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  host.innerHTML = '<div class="tabs" role="tablist">' + kinds.map(([k, label]) => '<button type="button" role="tab" data-top="' + k
+      + '" aria-selected="' + (k === ARMORY_TOP_KIND) + '">' + esc(label) + "</button>").join("") + "</div>"
+    + '<div class="grid two top-columns">'
+    + column(words.topItemLevel, words.topIlvlHelp, (data.itemLevel || {})[ARMORY_TOP_KIND] || [], "", words.topNone)
+    + (achievements === null ? "" : column(data.unit === "points" ? words.topAchievements : words.topAchievementCount, "", achievements,
+      "", ARMORY_TOP_KIND === "bots" ? words.topBotsNoAchievements : words.topNone))
+    + '</div><p class="meta">' + esc(words.topEvery(at, Math.round(data.every / 60))) + "</p>";
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest && event.target.closest("[data-top]");
+  if (!button) return;
+  ARMORY_TOP_KIND = button.dataset.top;
+  try { sessionStorage.setItem("squidbots-armory-top", ARMORY_TOP_KIND); } catch (error) { /* ignore */ }
+  renderTops();
+});
 
 // The paper doll, in the game's own order: left column, right column, then the weapons.
 const DOLL_LEFT = [0, 1, 2, 14, 4, 3, 18, 8];
@@ -253,7 +297,7 @@ async function renderCharacter(name, popup) {
   const goldNow = data.money === undefined ? "" : '<span class="stats-gold" title="' + esc(words.goldNow) + '">' + coins(data.money || 0) + "</span>";
   const gold = data.money === undefined ? "" : '<section class="card"><h2>' + esc(words.gold) + "</h2>" + goldCurve(data.moneyDays || [], words) + "</section>";
   // CoA's core keeps no achievements for bots (CoaStatusFile.cpp): the card is a player's only, at the bottom.
-  const achievementsCard = data.bot || !earned ? "" : '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">'
+  const achievementsCard = data.bot || !earned || !earned.count ? "" : '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">'
     + esc(words.earned(num(earned.count))) + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points))))
     + "</span></h2>" + achievements + "</section>";
   const events = data.events ? '<section class="card"><h2>' + esc(words.events) + "</h2>" + (data.events.rows.length

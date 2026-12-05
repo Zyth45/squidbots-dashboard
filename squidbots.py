@@ -1754,6 +1754,8 @@ def armory_answer(ctx, path, query):
     try:
         if path == "/api/armory/status":
             return 200, armory.status()
+        if path == "/api/armory/top":
+            return 200, armory.tops()
         if path == "/api/armory/character":
             return 200, armory.sheet(name)
         return 200, armory.search(name)
@@ -2067,7 +2069,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(live_status_body(ctx), "application/json; charset=utf-8")
         elif path == "/api/chat":
             self._json(chat_feed(first("limit") or 100, first("kind"), first("q"), first("bot"), path=ctx.chat_log))
-        elif path in ("/api/armory", "/api/armory/status", "/api/armory/character"):
+        elif path in ("/api/armory", "/api/armory/status", "/api/armory/character", "/api/armory/top"):
             status, payload = armory_answer(ctx, path, query)
             self._json(payload, status)
         elif path.startswith("/icons/"):
@@ -2387,7 +2389,7 @@ class SharedHandler(LanHandler):
     server_version, sys_version = "SquidBots", ""
     # address: (GM level asked, method). Level 0: everyone.
     GET = {"/api/me": (0, "me"), "/api/armory": (0, "armory"), "/api/armory/status": (0, "armory"),
-           "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (1, "gm_page"),
+           "/api/armory/character": (0, "armory"), "/api/armory/top": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (1, "gm_page"),
            "/api/perf": (3, "perf"), "/api/vivant": (0, "vivant"), "/api/minds": (3, "minds_get")}
     # Minds: the settings and the two console lines; testing an address stays on the server's own page.
     POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (1, "gm_action"),

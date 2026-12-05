@@ -266,6 +266,10 @@ def public_character(character, keys=ANYONE):
 
 def public_armory(payload, players=True):
     """/api/armory or /api/armory/character for a visitor; None when the character is not shown."""
+    if "itemLevel" in payload and "achievements" in payload:    # the front page's tops: no achievements of anyone
+        keep = lambda rows: [dict(public_character(c), value=c["value"]) for c in rows if players or c.get("bot")]  # noqa: E731
+        return {"at": payload["at"], "every": payload["every"], "unit": payload["unit"],
+                "itemLevel": {kind: keep(rows) if players or kind != "players" else [] for kind, rows in payload["itemLevel"].items()}}
     if "characters" in payload:
         return {"characters": [public_character(c) for c in payload["characters"] if players or c.get("bot")]}
     if not players and not payload.get("bot"):

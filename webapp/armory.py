@@ -28,6 +28,7 @@ the main professions keep their names from the table below, and the page says na
 Icons (icons.py): the name from world.itemdisplayinfo_dbc or ItemDisplayInfo.dbc, the picture from a local
 client, else from wow.zamimg.com in the browser ("webIcons": false turns that off), else the quality frame.
 """
+import threading
 import time
 import re
 
@@ -44,6 +45,8 @@ NAME_RE = re.compile(r"^[^\W\d_]{2,20}(?: [^\W\d_]{1,20})?$")
 
 SLOTS = ["Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands",
          "Finger", "Finger", "Trinket", "Trinket", "Back", "Main hand", "Off hand", "Ranged", "Tabard"]
+TOP_EVERY = 600                   # the front page's tops are read again every 10 minutes at most
+TOP_SIZE, TOP_WORN = 10, 10       # 10 lines; an item level counts with 10 pieces worn or more
 NOT_IN_AVERAGE = {3, 18}          # the shirt and the tabard do not count in the average item level
 
 # ItemModType: what the stat_type columns of item_template mean.
@@ -138,6 +141,7 @@ class Armory:
         self.icons = Icons(icons_dir, client_dir, self.dbc, web=web_icons, search=search_client)
         self.tables = {}                    # {table: (checked at, whether it exists)}: CoA Bots' own tables, checked every 10 min
         self.gold = gold                    # gold(guid) -> [[day, copper], ...]: the daily survey's values (Gear.gold_of)
+        self.top, self.top_lock = None, threading.Lock()
         self.formulas = enchanters.Formulas(query, self.world, self.dbc)    # the rare enchanting formulas, read once
 
     def rows(self, sql, args=()):
@@ -309,6 +313,42 @@ class Armory:
                          (self.bot_accounts, text + "%", text))
         return {"characters": [self._character(row) for row in rows]}
 
+    def tops(self, now=None):
+        """The armory's front page: the 10 best by average item level and by achievement points, for all, players and
+        bots. Read again at most every TOP_EVERY seconds: the visits never start these questions themselves."""
+        now = now or time.time()
+        with self.top_lock:
+            if self.top and now - self.top["at"] < TOP_EVERY:
+                return self.top
+            bots = {_int(g): _int(b) == 1 for g, b in self.rows(
+                "SELECT c.guid, a.username LIKE %s FROM {c}.characters c JOIN {a}.account a ON a.id = c.account"
+                .format(c=self.chars, a=self.auth), (self.bot_accounts,))}
+            # The same average as a sheet's (what is worn, the shirt and the tabard aside), with most of a set worn.
+            levels = [(_int(g), _int(v)) for g, v in self.rows(
+                "SELECT ci.guid, ROUND(AVG(it.ItemLevel)) FROM {c}.character_inventory ci "
+                "JOIN {c}.item_instance ii ON ii.guid = ci.item JOIN {w}.item_template it ON it.entry = ii.itemEntry "
+                "WHERE ci.bag = 0 AND ci.slot < 19 AND ci.slot NOT IN (3, 18) AND it.ItemLevel > 0 "
+                "GROUP BY ci.guid HAVING COUNT(*) >= %s".format(c=self.chars, w=self.world), (TOP_WORN,))]
+            points = self.dbc.has("Achievement")
+            earned = {}
+            for g, a in self.rows("SELECT guid, achievement FROM {c}.character_achievement".format(c=self.chars)):
+                earned[_int(g)] = earned.get(_int(g), 0) + (self.dbc.get("Achievement", _int(a), 39) if points else 1)
+            ranked = {"itemLevel": sorted(levels, key=lambda p: -p[1]), "achievements": sorted(earned.items(), key=lambda p: -p[1])}
+            wanted = {}
+            for key, rows in ranked.items():
+                wanted[key] = {kind: [p for p in rows if p[1] > 0 and (kind == "all" or bots.get(p[0]) == (kind == "bots"))][:TOP_SIZE]
+                               for kind in ("all", "players", "bots")}
+            guids = sorted({g for lists in wanted.values() for rows in lists.values() for g, _ in rows})
+            people = {}
+            if guids:
+                for row in self.rows("SELECT c.guid, " + CHARACTER_COLUMNS + "%s " + self._joins()
+                                     + "WHERE c.guid IN (" + ", ".join("%d" % g for g in guids) + ")", (self.bot_accounts,)):
+                    people[_int(row[0])] = self._character(row[1:])
+            self.top = {"at": round(now), "every": TOP_EVERY, "unit": "points" if points else "count",
+                        **{key: {kind: [dict(people[g], value=v) for g, v in rows if g in people] for kind, rows in lists.items()}
+                           for key, lists in wanted.items()}}
+            return self.top
+
     def sheet(self, name):
         name = game_case(name)
         if not NAME_RE.match(name):
@@ -434,7 +474,7 @@ class Armory:
             # Points live in Achievement.dbc only: without it they are unknown, not zero.
             "points": sum(dbc.get("Achievement", _int(a), 39) for a, _ in earned) if with_achievements else None,
             "latest": [{"id": _int(a), "name": dbc.text("Achievement", _int(a), 4) or "Achievement #%d" % _int(a),
-                        "at": _int(d)} for a, d in earned[:8]],
+                        "at": _int(d)} for a, d in earned[:5]],
         }
         events = self._events(guid)
         if events is not None:
