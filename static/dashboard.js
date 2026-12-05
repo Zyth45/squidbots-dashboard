@@ -433,7 +433,8 @@ function showPage() {
   if (VIEW === "vivant" && hashParts()[1] === "health") VIEW = "vivant/health";
   PAGE = VIEWS[VIEW] || VIEW.split("/")[0];
   // Economy shows the auction house under the bots' economy, where the page has one (the server's own and the shared page).
-  const also = ALSO[VIEW] || [];
+  // On the shared page (access.js's ME), Server control's health parts are an administrator's: below, the sign-in banner alone.
+  const also = typeof ME === "object" && ME && (ME.level || 0) < 3 ? [] : ALSO[VIEW] || [];
   for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE && !(VIEW === "economy" && page.dataset.page === "market") && !also.includes(page.dataset.page);
   if (also.length) {                     // in the order the page reads: the control first
     const first = document.querySelector('.page[data-page="' + PAGE + '"]');

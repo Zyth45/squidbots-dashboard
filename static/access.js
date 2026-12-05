@@ -107,6 +107,7 @@ async function loadMe() {
 /* ---------------- the pages the shared page adds ---------------- */
 const GM_PAGES = { server: "serverPage", gm: "gmPage" };
 function showShared() {
+  if (typeof ALSO === "object" && ALSO[VIEW]) showPage();      // Server control's parts follow the level just read
   showServerPage("");
   showVivantPage("");
   if (!ME.level) {                             // signed out: nothing a game master saw stays in the page
@@ -121,7 +122,7 @@ function showShared() {
     document.getElementById("mindsPage").innerHTML = PAGE === "minds" ? '<div class="banner">' + esc(XW().needed) + "</div>" : "";
   }
   if (PAGE === "armory") renderArmory();
-  if (PAGE === "vivant" || VIEW === "control") showVivantPage(PAGE);
+  if (PAGE === "vivant" || (VIEW === "control" && ME.level >= 3)) showVivantPage(PAGE);
   if (VIEW === "economy") showServerPage("market");          // the auction house, under the bots' economy
   else if (ME.level && PAGE in GM_PAGES) showServerPage(PAGE);
 }
