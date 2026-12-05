@@ -32,7 +32,7 @@ KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revi
          "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
          "money": "gifts", "items": "gifts", "ticketanswer": "tickets", "ticketnote": "tickets", "ticketclose": "tickets",
          "restart": "world", "stop": "world", "cancelstop": "world", "schedule": "world", "newaccount": "accounts"}
-LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 4}   # whispers in the live chat: nobody (4) unless "whispers" in dashboard.json says 1 to 3
+LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 1}   # whispers in the live chat: the staff, to act on abuse (the user, 05/12)
 LOWEST = 1                  # a moderator (1) signs in: the tickets and the reports from the game are theirs
 CREATES = {2: 0, 3: 3}                  # the highest level of a new account, by the GM's own (an administrator may make one: a server without a desktop has no other way)
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")

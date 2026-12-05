@@ -124,9 +124,9 @@ class ZonesTest(unittest.TestCase):
         self.assertFalse(answer["whispers"])
 
     def test_whispers_level(self):
-        self.assertEqual(access.levels({})["whispers"], 4)          # nobody: the user decides
+        self.assertEqual(access.levels({})["whispers"], 1)          # the staff read them, to act on abuse (the user, 05/12)
         self.assertEqual(access.levels({"whispers": 1})["whispers"], 1)
-        self.assertEqual(access.levels({"whispers": 0})["whispers"], 4)
+        self.assertEqual(access.levels({"whispers": 0})["whispers"], 1)
 
     def test_server_logs(self):
         self.write("Server.log", ["start", "ERROR: no map 881", "Loaded 10 items", "WARN: slow"])
@@ -168,6 +168,15 @@ class ZonesTest(unittest.TestCase):
         self.assertIn("account set gmlevel BOB 2 -1", text)
         for name in ("Chat.log", "Auth.log", "bot-accounts.log"):
             self.assertEqual(squidbots.server_logs(ctx, {"file": [name]})["lines"], [], name)
+
+    def test_players_chat_is_in_the_journal_setup(self):
+        """The user's own lines were missing from Live chat (05/12): only the bots' chat was set up."""
+        import botconfig
+        keys = dict(botconfig.LOG_LINES)
+        self.assertEqual(keys["ChatLog.Enable"], "1")
+        for kind in ("say", "yell", "whisper", "party", "guild", "channel"):
+            self.assertEqual(keys["Logger.chat." + kind], "4,Chat")
+        self.assertNotIn("Logger.chat", keys)                          # it would pour the addons' messages in too
 
     def test_shared_routes(self):
         self.assertEqual(squidbots.SharedHandler.GET["/api/chat"], (1, "chat"))

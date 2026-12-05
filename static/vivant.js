@@ -38,7 +38,7 @@ const VIVANT_WORDS = {
     levelDays: "Random bots' levels, day by day (30 days)",
     gearNote: "Bots that have played at least once. Empty slots: of the 16 a bot is expected to fill (not the shirt, the off hand or the tabard). Self-made: items whose creator is the bot (CoA Bots' artisans sign what they make).",
     qualityNames: ["Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact", "Heirloom"],
-    allKinds: "All", noEvent: "Nothing in the journal yet.", eventsHelp: "The newest 200 lines of events.jsonl, written by the server as things happen.",
+    allKinds: "All", noEvent: "Nothing in the journal yet.", eventsHelp: "The newest 10 lines of events.jsonl, written by the server as things happen (counts over the newest 200).",
     kind: { invasion: "Invasion", rush: "Rush", server_first: "Server first", guild: "Guild", stuck: "Stuck", unstuck: "Unstuck", boss: "Boss", wipe: "Wipe", order: "Order", error: "Error" },
     demo: t => "Made-up figures for " + t + ": the server does not write these files yet (CoA Bots 3.0).",
     stale: t => "Not updated for a while: " + t + ". The module has stopped writing, or the realm is down.",
@@ -143,7 +143,7 @@ const VIVANT_WORDS = {
     levelDays: "Niveaux des bots aléatoires, jour par jour (30 jours)",
     gearNote: "Bots qui ont joué au moins une fois. Emplacements vides : parmi les 16 qu’un bot doit remplir (ni la chemise, ni la main gauche, ni le tabard). Fait soi-même : objets dont le créateur est le bot (les artisans de CoA Bots signent ce qu’ils fabriquent).",
     qualityNames: ["Médiocre", "Commun", "Inhabituel", "Rare", "Épique", "Légendaire", "Artefact", "Héritage"],
-    allKinds: "Tout", noEvent: "Rien dans le journal pour l’instant.", eventsHelp: "Les 200 dernières lignes d’events.jsonl, écrites par le serveur au fil de l’eau.",
+    allKinds: "Tout", noEvent: "Rien dans le journal pour l’instant.", eventsHelp: "Les 10 dernières lignes d’events.jsonl, écrites par le serveur au fil de l’eau (comptes sur les 200 dernières).",
     kind: { invasion: "Invasion", rush: "Ruée", server_first: "Premier du serveur", guild: "Guilde", stuck: "Coincé", unstuck: "Décoincé", boss: "Boss", wipe: "Wipe", order: "Commande", error: "Erreur" },
     demo: t => "Données factices pour " + t + " : le serveur n'écrit pas encore ces fichiers (CoA Bots 3.0).",
     stale: t => "Pas de mise à jour depuis un moment : " + t + ". Le module n'écrit plus, ou le royaume est arrêté.",
@@ -871,7 +871,8 @@ let VIVANT_KIND = "";
 function vivantEvents(body, w) {
   const rows = VIVANT.events || [];
   const kinds = Array.from(new Set(rows.map(e => e.kind))).sort();
-  const shown = VIVANT_KIND ? rows.filter(e => e.kind === VIVANT_KIND) : rows;
+  // The newest 10 only (the user, 05/12: 200 lines was far too long); the pills still count the 200.
+  const shown = (VIVANT_KIND ? rows.filter(e => e.kind === VIVANT_KIND) : rows).slice(0, 10);
   const pills = '<div class="tabs" role="tablist">' + ["", ...kinds].map(k => '<button type="button" data-vkind="' + esc(k) + '" aria-selected="' +
     (k === VIVANT_KIND) + '">' + esc(k ? (w.kind[k] || k) : w.allKinds) + (k ? " · " + rows.filter(e => e.kind === k).length : "") + "</button>").join("") + "</div>";
   const lines = shown.map(e => '<tr><td class="meta">' + esc(ago(e.at)) + '</td><td><span style="color:' + (KIND_COLORS[e.kind] || "var(--text-muted)") + '">' +

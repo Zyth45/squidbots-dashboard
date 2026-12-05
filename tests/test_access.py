@@ -150,7 +150,7 @@ class AccessTest(unittest.TestCase):
         self.refused(lambda: check(chef, action="kick", guid=99), 404)
 
     def test_levels_in_settings(self):
-        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"tickets": 1, "moderate": 3, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 4})
+        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"tickets": 1, "moderate": 3, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 1})
         self.assertEqual(access.levels({"whispers": 1})["whispers"], 1)
         self.assertEqual(access.levels({"tickets": 2, "moderate": 1})["tickets"], 2)
         self.assertEqual(access.levels({"moderate": 1})["moderate"], 2)          # only the tickets go down to a moderator

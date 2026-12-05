@@ -427,8 +427,8 @@ function showPage() {
   if (wanted === "vivant" && part === "groups") { location.replace("#groups"); return; }
   // Health and Bots health are in Server control now.
   if ((wanted === "server" || (wanted === "vivant" && part === "health")) && document.querySelector('.nav-link[href="#control"]')) { location.replace("#control"); return; }
-  // Chat stays a page of the server's own dashboard (the live feed); elsewhere its old link opens Living world.
-  if (wanted === "chat" && !document.querySelector('.nav-link[href="#chat"]')) { location.replace("#vivant"); return; }
+  // The Chat page is gone: the staff's Live chat replaced it (the user, 05/12); elsewhere its old link opens Living world.
+  if (wanted === "chat") { location.replace(document.querySelector('.nav-link[href="#livechat"]') ? "#livechat" : "#vivant"); return; }
   VIEW = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
   if (VIEW === "vivant" && hashParts()[1] === "health") VIEW = "vivant/health";
   PAGE = VIEWS[VIEW] || VIEW.split("/")[0];
@@ -455,7 +455,7 @@ function showPage() {
   renderRealmChip();
   if (PAGE === "pvp") loadPvp();
   if (PAGE === "realms") renderRealms();
-  /* private:start */if (PAGE === "chat") { loadFeed(); renderBotLang(); renderLogSetup("logSetupChat"); }
+  /* private:start */if (PAGE === "settings") { renderBotLang(); renderLogSetup("logSetupChat"); }
   if (PAGE === "pvp") { renderLogSetup("logSetupPvp"); renderArenaBots(); renderPvpSetup(); }
   if (PAGE === "armory" && typeof renderArmory === "function") renderArmory();
   if (typeof showServerPage === "function") showServerPage(VIEW === "economy" ? "market" : PAGE);
@@ -610,7 +610,6 @@ document.getElementById("langButton").addEventListener("click", () => {
   applyWords();
   showPage();
   if (LAST) render(LAST);
-  if (typeof renderFeed === "function") renderFeed();          // private page only
   renderRealmSwitch();
 });
 
@@ -1256,71 +1255,9 @@ async function renderBotLang() {
   });
 }
 
-/* ---------------- live chat feed ---------------- */
-// Read from GET /api/chat every 5 s while the Chat page is open. The public copy has no
-// API behind it, so the feed is left out there.
-let FEED_KIND = "";
-let FEED_LINES = null;     // the last answer, redrawn on a language switch
-let FEED_KEY = "";         // skip the redraw when nothing changed, so a hover or a scroll survives
-let FEED_ASKED = 0;        // drop answers that arrive after a newer request
-let feedTimer = null;
-
 // One chat line in the log's own words: "HH:MM:SS", the kind (or the channel's name) and "to X".
 const chatTime = at => (at ? at.slice(11, 19) : "");
 const chatKindLabel = line => line.channel || W.chatKinds[line.kind] || line.kind;
-
-function renderFeed() {
-  const host = document.getElementById("feed");
-  const sub = document.getElementById("feedSub");
-  if (!FEED_LINES) return;
-  sub.textContent = W.feedSub(num(FEED_LINES.length));
-  if (!FEED_LINES.length) {
-    const filtered = FEED_KIND || document.getElementById("feedSearch").value.trim();
-    host.innerHTML = '<p class="empty">' + esc(filtered ? W.feedQuiet : W.feedNone) + "</p>";
-    return;
-  }
-  host.innerHTML = "<table><tbody>" + FEED_LINES.map(line =>
-    '<tr class="chat-' + esc(line.kind) + '">'
-    + '<td class="meta num feed-time" title="' + esc(line.at || "") + '">' + esc(chatTime(line.at)) + "</td>"
-    + '<td class="feed-who"><span class="name">' + esc(line.speaker) + "</span></td>"
-    + '<td class="feed-kind">' + esc(chatKindLabel(line)) + "</td>"
-    + '<td class="feed-text">' + (line.target ? '<span class="meta">' + esc(W.feedTo(line.target)) + "</span> " : "")
-    + esc(line.text) + "</td></tr>").join("") + "</tbody></table>";
-}
-
-async function loadFeed() {
-  if (PUBLIC) return;
-  const asked = ++FEED_ASKED;
-  const params = new URLSearchParams({ limit: "100" });
-  if (FEED_KIND) params.set("kind", FEED_KIND);
-  const wanted = document.getElementById("feedSearch").value.trim();
-  if (wanted) params.set("q", wanted);
-  let answer;
-  try { answer = await (await fetch("/api/chat?" + params, { cache: "no-store" })).json(); } catch (error) { return; }
-  if (asked !== FEED_ASKED || !answer || !Array.isArray(answer.lines)) return;
-  const key = JSON.stringify(answer.lines);
-  if (key === FEED_KEY && FEED_LINES) return;
-  FEED_KEY = key;
-  FEED_LINES = answer.lines;
-  renderFeed();
-}
-
-if (PUBLIC) document.getElementById("feedCard").remove();
-else {
-  document.getElementById("feedKinds").addEventListener("click", event => {
-    const button = event.target.closest("button[data-kind]");
-    if (!button) return;
-    FEED_KIND = button.dataset.kind;
-    for (const other of document.querySelectorAll("#feedKinds button")) {
-      other.setAttribute("aria-selected", String(other === button));
-    }
-    loadFeed();
-  });
-  document.getElementById("feedSearch").addEventListener("input", () => {
-    clearTimeout(feedTimer);
-    feedTimer = setTimeout(loadFeed, 300);
-  });
-}
 
 /* ---------------- one bot's recent chat ---------------- */
 // Fetched when a bot's card opens (clicked on the map, in the roster or from the search),
@@ -2442,5 +2379,3 @@ setInterval(refreshLiveMap, LIVE_EVERY);
 window.addEventListener("hashchange", refreshLiveMap);
 document.addEventListener("visibilitychange", refreshLiveMap);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-// The chat feed follows the log only while its page is open.
-/* private:start */setInterval(() => { if (PAGE === "chat" && !document.hidden) loadFeed(); }, 5000);/* private:end */

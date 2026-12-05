@@ -28,7 +28,6 @@
   <a class="nav-link" href="#groups"><i class="ico" data-icon="groups" aria-hidden="true"></i><span data-i18n="navGroups"></span></a>
   <a class="nav-link" href="#pvp"><i class="ico" data-icon="pvp" aria-hidden="true"></i><span data-i18n="navPvp"></span></a>
   <a class="nav-link" href="#stats"><i class="ico" data-icon="stats" aria-hidden="true"></i><span data-i18n="navRankings"></span></a>
-  <!-- private:start --><a class="nav-link" href="#chat"><i class="ico" data-icon="chat" aria-hidden="true"></i><span data-i18n="navChat"></span></a><!-- private:end -->
   <!-- private:start --><a class="nav-link" href="#armory"><i class="ico" data-icon="armory" aria-hidden="true"></i><span data-i18n="navArmory"></span></a><!-- private:end -->
   </div>
   <!-- private:start --><div class="nav-group" data-group="moderator" data-level="1"><p class="nav-title" data-i18n="groupModerator"></p><a class="nav-link" href="#tickets"><i class="ico" data-icon="tickets" aria-hidden="true"></i><span data-i18n="navTickets"></span></a><a class="nav-link" href="#reports"><i class="ico" data-icon="reports" aria-hidden="true"></i><span data-i18n="navReports"></span></a><a class="nav-link" href="#online"><i class="ico" data-icon="online" aria-hidden="true"></i><span data-i18n="navOnline"></span></a><a class="nav-link" href="#livechat"><i class="ico" data-icon="chat" aria-hidden="true"></i><span data-i18n="navLiveChat"></span></a></div>
@@ -180,32 +179,6 @@
     </section>
   </main>
 
-  <main class="page" data-page="chat" hidden>
-    <!-- private:start -->
-    <section class="card" id="logSetupChatCard" hidden>
-      <h2><span data-i18n="logsTitle"></span></h2>
-      <div id="logSetupChat"></div>
-    </section>
-    <section class="card" id="botLangCard">
-      <h2><span data-i18n="botLangTitle"></span></h2>
-      <div id="botLang"></div>
-    </section>
-    <section class="card" id="feedCard">
-      <h2><span data-i18n="feedTitle"></span> <span class="sub" id="feedSub"></span></h2>
-      <div class="toolbar">
-        <div class="tabs" role="tablist" id="feedKinds">
-          <button role="tab" data-kind="" aria-selected="true" data-i18n="feedAll"></button>
-          <button role="tab" data-kind="say,yell" aria-selected="false" data-i18n="feedSay"></button>
-          <button role="tab" data-kind="whisper" aria-selected="false" data-i18n="feedWhisper"></button>
-          <button role="tab" data-kind="channel,party,guild" aria-selected="false" data-i18n="feedChannels"></button>
-        </div>
-        <input id="feedSearch" type="search" autocomplete="off" data-i18n-placeholder="feedSearch" data-i18n-aria="feedSearch">
-      </div>
-      <div class="feed" id="feed"></div>
-    </section>
-    <!-- private:end -->
-  </main>
-
   <main class="page" data-page="pvp" hidden>
     <!-- private:start -->
     <section class="card" id="arenaBotsCard">
@@ -238,6 +211,14 @@
   <main class="page" data-page="minds" hidden><div id="mindsPage"></div></main>
 
   <main class="page" data-page="settings" hidden>
+    <section class="card" id="logSetupChatCard" hidden>
+      <h2><span data-i18n="logsTitle"></span></h2>
+      <div id="logSetupChat"></div>
+    </section>
+    <section class="card" id="botLangCard">
+      <h2><span data-i18n="botLangTitle"></span></h2>
+      <div id="botLang"></div>
+    </section>
     <section class="card">
       <h2><span data-i18n="settingsTitle"></span> <span class="sub" id="settingsSub"></span></h2>
       <div id="settingsNotes"></div>

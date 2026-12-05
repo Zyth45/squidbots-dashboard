@@ -648,7 +648,7 @@ const ZONE_WORDS = {
   en: { chatTitle: "Live chat", chatHelp: "What is said in the game, newest first, read again every 5 s.",
     chatPlayers: "Players only (no bots)", chatPlayersHelp: "Your alts are on players' accounts: they stay in the list.",
     chatAll: "All", chatSay: "Say & yell", chatWhisper: "Whispers", chatChannels: "Channels, party, guild", chatSearch: "Search a name or a word",
-    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatTo: n => "to " + n, chatNoWhispers: "The players' whispers are not shown on this page.",
+    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatNoPlayers: "No player line: the players' chat is written only when worldserver.conf has ChatLog.Enable = 1 and the chat loggers (on the server PC: Settings, Turn the journals on, then restart the game server).", chatTo: n => "to " + n, chatNoWhispers: "The players' whispers are not shown on this page.",
     chatKinds: { say: "say", yell: "yell", whisper: "whisper", party: "party", guild: "guild", channel: "channel", offscreen: "emote", other: "other" },
     logsTitle: "Server logs", logsHelp: "The end of one of the server's journals, newest line at the bottom.", logsSearch: "Filter the lines",
     logsBad: "Errors and warnings only", logsAuto: "Read again every 15 s", logsLines: n => n + " lines", logsNone: "No line.",
@@ -656,7 +656,7 @@ const ZONE_WORDS = {
   fr: { chatTitle: "Chat en direct", chatHelp: "Ce qui se dit en jeu, le plus récent en haut, relu toutes les 5 s.",
     chatPlayers: "Joueurs seulement (sans les bots)", chatPlayersHelp: "Vos alts sont sur des comptes de joueurs : elles restent dans la liste.",
     chatAll: "Tout", chatSay: "Dire et crier", chatWhisper: "Chuchotements", chatChannels: "Canaux, groupe, guilde", chatSearch: "Chercher un nom ou un mot",
-    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatTo: n => "à " + n, chatNoWhispers: "Les chuchotements des joueurs ne sont pas montrés sur cette page.",
+    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatNoPlayers: "Aucune ligne de joueur : le chat des joueurs n'est écrit que si worldserver.conf a ChatLog.Enable = 1 et les loggers du chat (sur le PC du serveur : Réglages, Activer les journaux, puis redémarrer le serveur de jeu).", chatTo: n => "à " + n, chatNoWhispers: "Les chuchotements des joueurs ne sont pas montrés sur cette page.",
     chatKinds: { say: "dit", yell: "crie", whisper: "chuchote", party: "groupe", guild: "guilde", channel: "canal", offscreen: "emote", other: "autre" },
     logsTitle: "Journaux du serveur", logsHelp: "La fin d'un des journaux du serveur, la ligne la plus récente en bas.", logsSearch: "Filtrer les lignes",
     logsBad: "Erreurs et alertes seulement", logsAuto: "Relire toutes les 15 s", logsLines: n => n + " lignes", logsNone: "Aucune ligne.",
@@ -707,7 +707,11 @@ function drawLiveChatLines() {
   document.getElementById("liveChatWhispers").hidden = LIVECHAT.whispers;
   if (!LIVECHAT.lines) { host.innerHTML = typeof loadingHtml === "function" ? loadingHtml() : ""; return; }
   if (LIVECHAT.lines.error) { host.innerHTML = '<p class="banner">' + esc(LIVECHAT.lines.error) + "</p>"; return; }
-  if (!LIVECHAT.lines.length) { host.innerHTML = '<p class="empty">' + esc(LIVECHAT.kind || LIVECHAT.q || LIVECHAT.players ? words.chatQuiet : words.chatNone) + "</p>"; return; }
+  if (!LIVECHAT.lines.length) {
+    const why = LIVECHAT.players && !LIVECHAT.kind && !LIVECHAT.q ? words.chatNoPlayers : LIVECHAT.kind || LIVECHAT.q || LIVECHAT.players ? words.chatQuiet : words.chatNone;
+    host.innerHTML = '<p class="empty">' + esc(why) + "</p>";
+    return;
+  }
   host.innerHTML = "<table><tbody>" + LIVECHAT.lines.map(line => '<tr class="chat-' + esc(line.kind) + '">' +
     '<td class="meta num feed-time" title="' + esc(line.at || "") + '">' + esc(line.at ? line.at.slice(11, 19) : "") + "</td>" +
     '<td class="feed-who"><span class="name">' + esc(line.speaker) + "</span></td>" +
