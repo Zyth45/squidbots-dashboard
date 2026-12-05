@@ -648,7 +648,11 @@ const ZONE_WORDS = {
   en: { chatTitle: "Live chat", chatHelp: "What is said in the game, newest first, read again every 5 s.",
     chatPlayers: "Players only (no bots)", chatPlayersHelp: "Your alts are on players' accounts: they stay in the list.",
     chatAll: "All", chatSay: "Say & yell", chatWhisper: "Whispers", chatChannels: "Channels, party, guild", chatSearch: "Search a name or a word",
-    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatNoPlayers: "No player line: the players' chat is written only when worldserver.conf has ChatLog.Enable = 1 and the chat loggers (on the server PC: Settings, Turn the journals on, then restart the game server).", chatTo: n => "to " + n, chatNoWhispers: "The players' whispers are not shown on this page.",
+    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatNoPlayers: "No player line yet.",
+    chatRecordOff: "The players' chat is not recorded: Live chat shows the bots only.", chatRecordGo: "Record the players' chat",
+    chatRecordOffShared: "The players' chat is not recorded: Live chat shows the bots only. An administrator turns it on from Live chat on the server PC's dashboard.",
+    chatRecordSoon: "The players' chat is recorded from the game server's next start.",
+    chatRecordDone: "Done: the players' chat is recorded now.", chatRecordLater: "Saved: a world that did not answer its console records it from its next start.", chatTo: n => "to " + n, chatNoWhispers: "The players' whispers are not shown on this page.",
     chatKinds: { say: "say", yell: "yell", whisper: "whisper", party: "party", guild: "guild", channel: "channel", offscreen: "emote", other: "other" },
     logsTitle: "Server logs", logsHelp: "The end of one of the server's journals, newest line at the bottom.", logsSearch: "Filter the lines",
     logsBad: "Errors and warnings only", logsAuto: "Read again every 15 s", logsLines: n => n + " lines", logsNone: "No line.",
@@ -656,7 +660,11 @@ const ZONE_WORDS = {
   fr: { chatTitle: "Chat en direct", chatHelp: "Ce qui se dit en jeu, le plus récent en haut, relu toutes les 5 s.",
     chatPlayers: "Joueurs seulement (sans les bots)", chatPlayersHelp: "Vos alts sont sur des comptes de joueurs : elles restent dans la liste.",
     chatAll: "Tout", chatSay: "Dire et crier", chatWhisper: "Chuchotements", chatChannels: "Canaux, groupe, guilde", chatSearch: "Chercher un nom ou un mot",
-    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatNoPlayers: "Aucune ligne de joueur : le chat des joueurs n'est écrit que si worldserver.conf a ChatLog.Enable = 1 et les loggers du chat (sur le PC du serveur : Réglages, Activer les journaux, puis redémarrer le serveur de jeu).", chatTo: n => "à " + n, chatNoWhispers: "Les chuchotements des joueurs ne sont pas montrés sur cette page.",
+    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatNoPlayers: "Aucune ligne de joueur pour l'instant.",
+    chatRecordOff: "Le chat des joueurs n'est pas enregistré : Live chat ne montre que les bots.", chatRecordGo: "Enregistrer le chat des joueurs",
+    chatRecordOffShared: "Le chat des joueurs n'est pas enregistré : Live chat ne montre que les bots. Un administrateur l'active depuis Live chat sur le dashboard du PC du serveur.",
+    chatRecordSoon: "Le chat des joueurs sera enregistré au prochain démarrage du serveur de jeu.",
+    chatRecordDone: "C'est fait : le chat des joueurs est enregistré.", chatRecordLater: "Enregistré : un monde qui n'a pas répondu à sa console l'enregistrera à son prochain démarrage.", chatTo: n => "à " + n, chatNoWhispers: "Les chuchotements des joueurs ne sont pas montrés sur cette page.",
     chatKinds: { say: "dit", yell: "crie", whisper: "chuchote", party: "groupe", guild: "guilde", channel: "canal", offscreen: "emote", other: "autre" },
     logsTitle: "Journaux du serveur", logsHelp: "La fin d'un des journaux du serveur, la ligne la plus récente en bas.", logsSearch: "Filtrer les lignes",
     logsBad: "Erreurs et alertes seulement", logsAuto: "Relire toutes les 15 s", logsLines: n => n + " lignes", logsNone: "Aucune ligne.",
@@ -697,7 +705,7 @@ function drawLiveChat() {
       (kind === LIVECHAT.kind) + '">' + esc(text) + "</button>").join("") + "</div>" +
     '<input id="liveChatQ" type="search" autocomplete="off" placeholder="' + esc(words.chatSearch) + '" aria-label="' + esc(words.chatSearch) + '" value="' + esc(LIVECHAT.q) + '">' +
     '<label class="check" title="' + esc(words.chatPlayersHelp) + '"><input type="checkbox" id="liveChatPlayers"' + (LIVECHAT.players ? " checked" : "") + "> " + esc(words.chatPlayers) + "</label></div>" +
-    '<p class="meta" id="liveChatWhispers" hidden>' + esc(words.chatNoWhispers) + '</p><div class="feed" id="liveChatLines"></div></section>';
+    '<p class="meta" id="liveChatWhispers" hidden>' + esc(words.chatNoWhispers) + '</p><div id="liveChatRecord"></div><div class="feed" id="liveChatLines"></div></section>';
   drawLiveChatLines();
 }
 
@@ -705,6 +713,7 @@ function drawLiveChatLines() {
   const host = document.getElementById("liveChatLines"), words = ZW();
   if (!host) return;
   document.getElementById("liveChatWhispers").hidden = LIVECHAT.whispers;
+  drawChatRecord();
   if (!LIVECHAT.lines) { host.innerHTML = typeof loadingHtml === "function" ? loadingHtml() : ""; return; }
   if (LIVECHAT.lines.error) { host.innerHTML = '<p class="banner">' + esc(LIVECHAT.lines.error) + "</p>"; return; }
   if (!LIVECHAT.lines.length) {
@@ -719,6 +728,40 @@ function drawLiveChatLines() {
     '<td class="feed-text">' + (line.target ? '<span class="meta">' + esc(words.chatTo(line.target)) + "</span> " : "") + esc(line.text) + "</td></tr>").join("") + "</tbody></table>";
 }
 
+// The players' chat is written only once the server's config says so: this PC's page offers the button, the shared
+// page only says it (the files are on the server PC).
+function drawChatRecord() {
+  const host = document.getElementById("liveChatRecord"), words = ZW(), state = LIVECHAT.record;
+  if (!host) return;
+  if (!state || (state.recorded && state.next)) { host.innerHTML = ""; return; }
+  const local = typeof ME === "undefined";
+  const text = state.next ? words.chatRecordSoon : local ? words.chatRecordOff : words.chatRecordOffShared;
+  host.innerHTML = '<p class="banner">' + esc(text) + (local && !state.next ? ' <button type="button" id="liveChatRecordGo">' + esc(words.chatRecordGo) + "</button>" : "") +
+    (LIVECHAT.recordSaid ? ' <span class="meta">' + esc(LIVECHAT.recordSaid) + "</span>" : "") + "</p>";
+}
+
+async function recordPlayersChat(button) {
+  const words = ZW();
+  button.disabled = true;
+  let answer;
+  try {
+    const reply = await fetch("/api/chatlog", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    answer = await reply.json();
+  } catch (error) { answer = { error: String(error) }; }
+  if (answer.error) LIVECHAT.recordSaid = answer.error;
+  else {
+    LIVECHAT.record = answer.playersChat || LIVECHAT.record;
+    LIVECHAT.recordSaid = answer.later && answer.later.length ? words.chatRecordLater : words.chatRecordDone;
+  }
+  drawChatRecord();
+  loadLiveChat();
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("#liveChatRecordGo");
+  if (button) recordPlayersChat(button);
+});
+
 async function loadLiveChat() {
   const asked = ++LIVECHAT.asked;
   const params = new URLSearchParams({ limit: "150" });
@@ -731,6 +774,7 @@ async function loadLiveChat() {
     answer = await reply.json();
   } catch (error) { answer = { error: String(error) }; }
   if (asked !== LIVECHAT.asked) return;
+  if ("playersChat" in answer && JSON.stringify(answer.playersChat) !== JSON.stringify(LIVECHAT.record)) { LIVECHAT.record = answer.playersChat; drawChatRecord(); }
   const whispers = answer.whispers !== false;
   if (whispers !== LIVECHAT.whispers) { LIVECHAT.whispers = whispers; if (!whispers && LIVECHAT.kind === "whisper") LIVECHAT.kind = ""; drawLiveChat(); }
   const lines = Array.isArray(answer.lines) ? answer.lines : { error: answer.error || "?" };

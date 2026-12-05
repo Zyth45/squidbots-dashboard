@@ -375,10 +375,48 @@ def bot_names(ctx):
 
 
 def chat_answer(ctx, query, private):
-    """/api/chat for a query string: ?limit, kind, q, bot, players=1 (no bot's line)."""
+    """/api/chat for a query string: ?limit, kind, q, bot, players=1 (no bot's line). "playersChat": whether the server
+    writes what the players say (else Live chat shows the bots only)."""
     first = lambda key: (query.get(key) or [None])[0]  # noqa: E731
     hide = bot_names(ctx) if first("players") == "1" else None
-    return chat_feed(first("limit") or 100, first("kind"), first("q"), first("bot"), path=ctx.chat_log, hide=hide, private=private)
+    out = chat_feed(first("limit") or 100, first("kind"), first("q"), first("bot"), path=ctx.chat_log, hide=hide, private=private)
+    if isinstance(out, dict):
+        out["playersChat"] = players_chat_state()
+    return out
+
+
+_PLAYERS_CHAT = {"at": 0, "state": None}
+
+
+def players_chat_state():
+    """botconfig.players_chat of the CoA realm (every launcher realm's worldserver.conf is written from it), read again
+    every 30 s at most: Live chat asks every 5 s. None when it cannot be read."""
+    if time.time() - _PLAYERS_CHAT["at"] > 30:
+        try:
+            _PLAYERS_CHAT["state"] = botconfig.players_chat(CONTEXTS[0].config_dir) if CONTEXTS and CONTEXTS[0].config_dir else None
+        except OSError:
+            _PLAYERS_CHAT["state"] = None
+        _PLAYERS_CHAT["at"] = time.time()
+    return _PLAYERS_CHAT["state"]
+
+
+def record_players_chat():
+    """POST /api/chatlog, on this PC's page only: the players' chat lines into the CoA realm's worldserver.conf and its
+    template (a backup first), then ".reload config" on every running world that answers its console, so Live chat
+    shows the players at once; one that does not takes them at its next start. No settingsPage needed: nothing else
+    sets these lines, the launcher's own copy of the template included."""
+    changed, backup = botconfig.enable_logs(CONTEXTS[0].config_dir, CONFIG_BACKUPS, botconfig.PLAYERS_CHAT)
+    _PLAYERS_CHAT["at"] = 0
+    reloaded, later = [], []
+    for ctx in CONTEXTS:
+        if ctx.realm.disabled or not server_state(ctx).get("running"):
+            continue
+        try:
+            ra.command(ROOT, MONITOR._ra_port(ctx.realm), ".reload config", timeout=8)
+            reloaded.append(ctx.realm.key)
+        except Exception:                       # noqa: BLE001  no console: its next start reads the file
+            later.append(ctx.realm.key)
+    return {"changed": changed, "backup": backup, "reloaded": reloaded, "later": later, "playersChat": players_chat_state()}
 
 
 BAD_LINE = re.compile(r"error|warn|fail|crash|assert|exception", re.I)
@@ -2258,6 +2296,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._json({"error": "%s: %s" % (type(error).__name__, error)}, 500)
                 return
             self._json(dict(pvp_setup(ctx), changed=changed))
+            return
+        if path == "/api/chatlog":
+            if not self._local_only():
+                return
+            try:
+                self._json(record_players_chat())
+            except Exception as error:           # noqa: BLE001
+                self._json({"error": "%s: %s" % (type(error).__name__, error)}, 500)
             return
         if path == "/api/gm":
             if not self._local_only():

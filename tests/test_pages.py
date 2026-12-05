@@ -180,6 +180,32 @@ class ZonesTest(unittest.TestCase):
             self.assertEqual(keys["Logger.chat." + kind], "4,Chat")
         self.assertNotIn("Logger.chat", keys)                          # it would pour the addons' messages in too
 
+    def test_players_chat_without_the_settings_page(self):
+        """A launcher's server (05/12): no settingsPage, so the players' chat is turned on from Live chat alone, in the
+        template the launcher starts from and in the running worldserver.conf, and nothing else of the journals."""
+        import botconfig, tempfile
+        with tempfile.TemporaryDirectory() as root:
+            modules = os.path.join(root, "CoA-Bots", "Core", "configs", "modules")
+            os.makedirs(modules)
+            os.makedirs(os.path.join(root, "Settings"))
+            live = os.path.join(root, "CoA-Bots", "Core", "configs", "worldserver.conf")
+            template = os.path.join(root, "Settings", "worldserver.conf.template")
+            for path in (live, template):
+                with open(path, "w", encoding="utf-8") as out:
+                    out.write("ChatLog.Enable = 0\nAppender.Chat = 2,4,1,Chat.log,a\n")
+            state = botconfig.players_chat(modules)
+            self.assertEqual((state["recorded"], state["next"]), (False, False))
+            changed, _ = botconfig.enable_logs(modules, os.path.join(root, "backups"), botconfig.PLAYERS_CHAT)
+            self.assertIn("ChatLog.Enable", changed)
+            self.assertTrue(all(k == "ChatLog.Enable" or k.startswith("Logger.chat.") for k in changed))
+            self.assertEqual((botconfig.players_chat(modules)["recorded"], botconfig.players_chat(modules)["next"]), (True, True))
+            for path in (live, template):
+                text = open(path, encoding="utf-8").read()
+                self.assertNotIn("BotLoot", text)                              # the other journals stay as they were
+                self.assertNotIn("StoreStatistics", text)
+            self.assertEqual(botconfig.enable_logs(modules, os.path.join(root, "backups"), botconfig.PLAYERS_CHAT)[0], [])
+        self.assertNotIn("/api/chatlog", squidbots.SharedHandler.POST)          # never from the shared page
+
     def test_shared_routes(self):
         self.assertEqual(squidbots.SharedHandler.GET["/api/chat"], (1, "chat"))
         self.assertEqual(squidbots.SharedHandler.GET["/api/serverlogs"], (3, "server_logs"))
