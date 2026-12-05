@@ -244,21 +244,22 @@ function renderVivant() {
   if (!host || !VIVANT) return;
   const w = VW();
   if (VIVANT.error && !VIVANT.world) { host.innerHTML = '<div class="banner">' + esc(VIVANT.error) + "</div>"; return; }
-  const tabs = Object.keys(w.tabs).map(k => '<button type="button" role="tab" data-vivant="' + k + '" aria-selected="' + (k === VIVANT_TAB) + '">' +
+  // Four tabs; World life sits under Population, the enchanters and the loot under Economy. The health of the bots is the
+  // administrators' (Server control > Bots health, "#vivant/health"): it has no tab here.
+  const health = typeof VIEW === "string" && VIEW === "vivant/health";
+  VIVANT_TAB = health ? "health" : VIVANT_PARENT[VIVANT_TAB] || (VIVANT_TAB === "health" || !w.tabs[VIVANT_TAB] ? "population" : VIVANT_TAB);
+  const tabs = health ? "" : VIVANT_SHOWN.map(k => '<button type="button" role="tab" data-vivant="' + k + '" aria-selected="' + (k === VIVANT_TAB) + '">' +
     esc(w.tabs[k]) + "</button>").join("");
   const banners = (VIVANT.demo && VIVANT.demo.length ? '<div class="banner">' + esc(w.demo(VIVANT.demo.join(", "))) + "</div>" : "") +
     (VIVANT.stale && VIVANT.stale.length ? '<div class="banner">' + esc(w.stale(VIVANT.stale.join(", "))) + "</div>" : "");
   const typing = document.activeElement && document.activeElement.id === "vvLogQ";
-  host.innerHTML = banners + progressStrip(w) + '<div class="tabs" role="tablist">' + tabs + '</div><div id="vivantBody"></div>';
+  host.innerHTML = banners + (tabs ? '<div class="tabs" role="tablist">' + tabs + "</div>" : "") + '<div id="vivantBody"></div>';
   const vbody = document.getElementById("vivantBody");
   // A file the realm does not write: say which option makes it, never made-up or zero figures (the Pilot, 09/11).
-  if (!w.tabs[VIVANT_TAB]) VIVANT_TAB = "population";
-  const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world" }[VIVANT_TAB];   // equipment: the database
-  if ((VIVANT.missing || []).includes(topic)) {
-    const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
-    vbody.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (VIVANT_TAB === "health" ? liveLogCard(w) : "");
-    if (VIVANT_TAB === "health") showLiveLog(w);
-  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, enchanters: vivantEnchanters, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[VIVANT_TAB](vbody, w);
+  const parts = { population: ["population", "monde"], economy: ["economy", "enchanters", "loot"] }[VIVANT_TAB] || [VIVANT_TAB];
+  vbody.innerHTML = parts.map(k => '<div class="vivant-part" data-part="' + k + '">' + (parts.length > 1 ? '<h2 class="part-title">' + esc(w.tabs[k]) + "</h2>" : "") +
+    '<div class="vivant-part-body"></div></div>').join("");
+  for (const k of parts) vivantPart(k, vbody.querySelector('[data-part="' + k + '"] .vivant-part-body'), w);
   if (VIVANT_TAB === "health") {           // the world's journal, under the health of the world (6 tabs became 5)
     vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + (PUBLIC ? "" : '<div id="vvEvents"></div>'));
     if (!PUBLIC) vivantEvents(document.getElementById("vvEvents"), w);
@@ -266,6 +267,17 @@ function renderVivant() {
   restoreFolds(vbody);
   const q = document.getElementById("vvLogQ");
   if (q && typing) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+
+const VIVANT_SHOWN = ["population", "economy", "equipment", "groups"];
+const VIVANT_PARENT = { monde: "population", enchanters: "economy", loot: "economy" };
+function vivantPart(tab, body, w) {
+  const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world" }[tab];   // equipment: the database
+  if ((VIVANT.missing || []).includes(topic)) {
+    const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
+    body.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (tab === "health" ? liveLogCard(w) : "");
+    if (tab === "health") showLiveLog(w);
+  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, enchanters: vivantEnchanters, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[tab](body, w);
 }
 
 function topicError(data) { return data && data.error ? '<div class="banner">' + esc(data.error) + "</div>" : ""; }
@@ -945,8 +957,8 @@ document.addEventListener("click", event => {
 function showVivantPage(page) {
   clearInterval(vivantTimer);
   if (page !== "vivant") return;
-  const asked = hashParts()[1];          // "#vivant/loot": open on that tab
-  if (asked && VW().tabs[asked]) VIVANT_TAB = asked;
+  const asked = hashParts()[1];          // "#vivant/loot": open on that tab (or the one it sits under)
+  if (asked && VW().tabs[asked]) VIVANT_TAB = VIVANT_PARENT[asked] || asked;
   loadVivant();
   vivantTimer = setInterval(() => { if (!document.hidden) loadVivant(); }, 15000);
 }

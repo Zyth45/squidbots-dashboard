@@ -537,20 +537,15 @@ function renderRealms() {
     const players = PUBLIC ? realm.players : live.players != null ? live.players : counts.playersOnline;
     total.bots += bots || 0; total.players += players || 0; total.ram += live.ramMo || 0;
     if (state === "running") total.up++;
-    const tick = live.tickMean != null ? live.tickMean : live.tick;
     const tiles = [[W.realmBots, bots == null ? "–" : num(bots), counts.bots != null ? W.realmTotalBots(num(counts.bots)) : ""],
       [W.realmPlayers, players == null ? "–" : num(players), ""]];
-    if (!PUBLIC) {
-      tiles.push([W.realmLevel, counts.avgLevel ? one(counts.avgLevel) : "–", counts.maxLevel ? "max " + counts.maxLevel : ""],
-        [W.realmTick, tick == null ? "–" : num(tick) + " ms", "", tickClass(tick)],
-        [W.realmRam, live.ramMo == null ? "–" : gigabytes(live.ramMo), ""],
-        [W.realmCrashes, num(realm.crashes || 0), "", realm.crashes ? "bad" : ""]);
-    }
+    // The tick, the memory, the crashes and the uptime are Server control's (one place each, with their curves).
+    if (!PUBLIC) tiles.push([W.realmLevel, counts.avgLevel ? one(counts.avgLevel) : "–", counts.maxLevel ? "max " + counts.maxLevel : ""]);
     const spark = PUBLIC ? "" : sparkline((realm.spark || []).map(p => p.bots), "var(--realm)");
     return '<article class="realm-card mode-' + esc(realm.mode) + " " + state + (realm.key === REALM ? " current" : "") +
       '" data-realm="' + esc(realm.key) + '" tabindex="0">' +
       '<header><span class="gem big" aria-hidden="true"></span><div><h3>' + esc(realm.name) + "</h3>" +
-      '<span class="meta">' + esc(W.realmModes[realm.mode] || realm.mode) + (live.uptime ? " · " + esc(W.realmUptime + live.uptime) : "") + "</span></div>" +
+      '<span class="meta">' + esc(W.realmModes[realm.mode] || realm.mode) + "</span></div>" +
       '<span class="state-badge ' + state + '">' + esc(W.realmState[state]) + "</span></header>" +
       '<div class="realm-tiles">' + tiles.map(t => '<div class="rt ' + (t[3] || "") + '"><span class="label">' + esc(t[0]) +
         '</span><b class="num">' + esc(t[1]) + "</b>" + (t[2] ? '<span class="meta">' + esc(t[2]) + "</span>" : "") + "</div>").join("") + "</div>" +
@@ -560,7 +555,6 @@ function renderRealms() {
   }).join("");
   host.innerHTML = '<div class="figures realm-totals">' +
     [[W.realmsTotal, total.up + " / " + REALMS.length, ""], [W.realmBots, num(total.bots), ""], [W.realmPlayers, num(total.players), ""]]
-      .concat(PUBLIC ? [] : [[W.realmRam, total.ram ? gigabytes(total.ram) : "–", ""]])
       .map(f => '<div class="figure"><div class="label">' + esc(f[0]) + '</div><div class="value num">' + esc(f[1]) + "</div></div>").join("") +
     '</div><div class="realm-grid">' + cards + "</div>";
 }
@@ -711,7 +705,7 @@ function renderFigures(data) {
     [W.figLevels, num(session.levels), [session.levelHours ? W.figLevelsFoot(one(session.levelHours)) : "",
       session.cap ? W.figAtCap(num(session.atCap || 0), session.cap) : ""].filter(Boolean).join(" · ")],
     [W.figServer, one((data.uptime || {}).runHours != null ? data.uptime.runHours : (data.uptime || {}).hours) + " h",
-      [PUBLIC ? W.figServerRunning : W.figServerMemory(num((data.server || {}).ramMo)),
+      [W.figServerRunning,
         (data.uptime || {}).runHours != null ? W.figServerTotal(one(data.uptime.hours)) : ""].filter(Boolean).join(" · ")],
   ];
   for (const figure of figures) {
@@ -847,7 +841,6 @@ function renderWatch(data) {
     [W.watchDead, watch.deadNow, watch.deadNow > 30],
     [W.watchStuck, missing ? "-" : watch.stuck,
       !missing && watch.stuck > ((data.totals || {}).online || 1000) * 0.1],
-    [W.watchCrashes, PUBLIC ? "-" : server.crashes24h, server.crashes24h > 0],
   ];
   for (const cell of cells) {
     host.append(el("div", {}, '<div class="k">' + esc(cell[0]) + '</div><div class="n' + (cell[2] ? " alert" : "") +
