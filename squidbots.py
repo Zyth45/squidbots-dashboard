@@ -382,19 +382,46 @@ def chat_answer(ctx, query, private):
 
 
 BAD_LINE = re.compile(r"error|warn|fail|crash|assert|exception", re.I)
+# The journals the Logs zone may read: a closed list, matched on the name only. Never Chat.log (the players' whispers),
+# Auth.log (their addresses) nor bot-accounts.log (the bots' passwords).
+SERVER_LOG_NAMES = re.compile(r"^(?:Server|Errors|DBErrors|CoaBots|Playerbots|BotLoot|GM|ALE|world-console|auth-console|supervisor"
+                              r"|update-[\w.-]+)\.log$", re.I)
+# What a line may hide: masked before it is searched or sent (CoA-Siteweb's rules, 05/12).
+SECRETS = [
+    (re.compile(r"\x1b\[[0-9;]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]"), ""),                                   # ANSI codes, control characters
+    (re.compile(r"(account\s+set\s+password\s+\S+\s+)\S+(\s+\S+)?", re.I), r"\1***"),
+    (re.compile(r"((?:password|passwd|pwd|pass|secret|token|key|apikey|api_key)\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)", re.I), r"\1***"),
+    (re.compile(r"((?:Bearer|Basic)\s+)\S+", re.I), r"\1***"),
+    (re.compile(r"(\s-p)(?!\s)\S+"), r"\1***"),                                                               # mysql -pPASSWORD
+    (re.compile(r"([^\s;\"']+;\d+;[^\s;\"']+;)[^\s;\"']*(;[^\s;\"']+)"), r"\1***\2"),                           # host;port;user;pass;base
+    (re.compile(r"(\w+://)[^/\s:@]+:[^/\s@]+@"), r"\1***@"),                                                    # user:pass@ in a URL
+    (re.compile(r"https://(?:discord(?:app)?\.com/api/webhooks|hooks\.slack\.com)/\S+", re.I), "https://***"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "***@***"),                                                         # e-mails
+    (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "*.*.*.*"),                                                       # IPv4
+    (re.compile(r"(?<![\w:])(?=[0-9a-fA-F:]*[a-fA-F])(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}(?![\w:])"), "*:*"),  # IPv6 (a time has no letter)
+    (re.compile(r"\b(?=[A-Za-z0-9+/_-]*\d)(?=[A-Za-z0-9+/_-]*[A-Za-z])[A-Za-z0-9+/_-]{32,}={0,2}"), "***"),        # keys, tokens
+]
+
+
+def masked(line):
+    for pattern, by in SECRETS:
+        line = pattern.sub(by, line)
+    return line[:2000]
+
+
 SERVER_LOG_LINES = 1000    # the most lines one answer gives
 SERVER_LOG_TAIL = 4 * 1024 * 1024
 
 
 def server_logs(ctx, query):
-    """GET /api/serverlogs: the realm's journals (*.log of its log folder) and the end of one of them, newest line first.
+    """GET /api/serverlogs: the realm's journals (SERVER_LOG_NAMES in its log folder) and the end of one, masked, newest first.
     ?file=<a name of that list>, q (a case-insensitive search), limit. No other path can be asked: only the listed names."""
     folder = ctx.realm.logs
     files = []
     try:
         for name in sorted(os.listdir(folder), key=str.lower):
             path = os.path.join(folder, name)
-            if name.lower().endswith(".log") and os.path.isfile(path):
+            if SERVER_LOG_NAMES.match(name) and os.path.isfile(path) and not os.path.islink(path):
                 stat = os.stat(path)
                 files.append({"name": name, "size": stat.st_size, "at": int(stat.st_mtime)})
     except OSError:
@@ -414,13 +441,19 @@ def server_logs(ctx, query):
         handle.seek(0, os.SEEK_END)
         size = handle.tell()
         handle.seek(max(0, size - SERVER_LOG_TAIL))
-        lines = handle.read().decode("utf-8", "replace").splitlines()
+        raw = handle.read()
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", "replace")
+    lines = text.splitlines()
     if size > SERVER_LOG_TAIL:
         lines = lines[1:]                          # the first line may be cut in half
     found = []
     for line in reversed(lines):
+        line = masked(line)                        # searched once masked: a search cannot guess a hidden value
         if line.strip() and (not search or search in line.lower()) and (not bad or BAD_LINE.search(line)):
-            found.append(line[:2000])
+            found.append(line)
             if len(found) >= limit:
                 break
     out.update(file=wanted, lines=found)
@@ -2579,7 +2612,7 @@ class SharedHandler(LanHandler):
         return 200, {"name": who[0], "level": who[1], "home": home, "may": [a for a in access.KINDS if ACCESS.may(who[1], a)]}, {}
 
     def _chat(self, ctx, who, _body):
-        # The whispers: administrators only, or the level "whispers" names in "access" (1 to 3).
+        # The players' whispers: nobody on this page, unless "whispers" in "access" names a level (1 to 3).
         private = who[1] >= access.levels(ACCESS_SETTINGS)["whispers"]
         return 200, chat_answer(ctx, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query), private), {}
 

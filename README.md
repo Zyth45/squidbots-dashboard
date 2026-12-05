@@ -160,6 +160,15 @@ whispers, paths or crash details. Settings are still changed on the server PC it
 `localhost:8088`. Windows Firewall asks once whether Python may accept connections: allow it for
 private networks only. `"lanListen": "<this-pc-address>"` limits the port to one network card.
 
+### Shared page with game master accounts (3.4.3)
+
+`"access": {"port": 8090, "listen": "0.0.0.0"}` opens a second page for the PCs of your network, where staff sign in
+with their game account (GM level 1 moderator, 2 game master, 3 administrator). Without `port` it is off; without `listen`
+it only answers on this PC. `dashboard.json` is read at start: restart the dashboard after a change. Optional keys:
+`"tickets"`, `"moderate"`, `"accounts"` (the level each needs), `"players": false` (the armory hides the players) and
+`"whispers": 1|2|3` (the level that reads the players' whispers in Live chat; nobody by default). The page on
+`localhost:8088` is never opened to the network.
+
 ## Logs some cards need
 
 Add these to `worldserver.conf` and restart; until then the cards stay empty and say so.

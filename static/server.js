@@ -648,7 +648,7 @@ const ZONE_WORDS = {
   en: { chatTitle: "Live chat", chatHelp: "What is said in the game, newest first, read again every 5 s.",
     chatPlayers: "Players only (no bots)", chatPlayersHelp: "Your alts are on players' accounts: they stay in the list.",
     chatAll: "All", chatSay: "Say & yell", chatWhisper: "Whispers", chatChannels: "Channels, party, guild", chatSearch: "Search a name or a word",
-    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatTo: n => "to " + n, chatNoWhispers: "Whispers: administrators only.",
+    chatNone: "Nothing said yet.", chatQuiet: "No line matches.", chatTo: n => "to " + n, chatNoWhispers: "The players' whispers are not shown on this page.",
     chatKinds: { say: "say", yell: "yell", whisper: "whisper", party: "party", guild: "guild", channel: "channel", offscreen: "emote", other: "other" },
     logsTitle: "Server logs", logsHelp: "The end of one of the server's journals, newest line at the bottom.", logsSearch: "Filter the lines",
     logsBad: "Errors and warnings only", logsAuto: "Read again every 15 s", logsLines: n => n + " lines", logsNone: "No line.",
@@ -656,7 +656,7 @@ const ZONE_WORDS = {
   fr: { chatTitle: "Chat en direct", chatHelp: "Ce qui se dit en jeu, le plus récent en haut, relu toutes les 5 s.",
     chatPlayers: "Joueurs seulement (sans les bots)", chatPlayersHelp: "Vos alts sont sur des comptes de joueurs : elles restent dans la liste.",
     chatAll: "Tout", chatSay: "Dire et crier", chatWhisper: "Chuchotements", chatChannels: "Canaux, groupe, guilde", chatSearch: "Chercher un nom ou un mot",
-    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatTo: n => "à " + n, chatNoWhispers: "Chuchotements : administrateurs seulement.",
+    chatNone: "Rien n'a encore été dit.", chatQuiet: "Aucune ligne ne correspond.", chatTo: n => "à " + n, chatNoWhispers: "Les chuchotements des joueurs ne sont pas montrés sur cette page.",
     chatKinds: { say: "dit", yell: "crie", whisper: "chuchote", party: "groupe", guild: "guilde", channel: "canal", offscreen: "emote", other: "autre" },
     logsTitle: "Journaux du serveur", logsHelp: "La fin d'un des journaux du serveur, la ligne la plus récente en bas.", logsSearch: "Filtrer les lignes",
     logsBad: "Erreurs et alertes seulement", logsAuto: "Relire toutes les 15 s", logsLines: n => n + " lignes", logsNone: "Aucune ligne.",
@@ -689,7 +689,7 @@ function showZones() {
 function drawLiveChat() {
   const host = document.getElementById("liveChatZone"), words = ZW();
   if (!host) return;
-  const kinds = [["", words.chatAll], ["say,yell", words.chatSay], ["whisper", words.chatWhisper], ["channel,party,guild", words.chatChannels]];
+  const kinds = [["", words.chatAll], ["say,yell", words.chatSay]].concat(LIVECHAT.whispers ? [["whisper", words.chatWhisper]] : [], [["channel,party,guild", words.chatChannels]]);
   host.innerHTML = '<section class="card livechat"><h2>' + esc(words.chatTitle) + ' <span class="sub">' + esc(words.chatHelp) + "</span></h2>" +
     '<div class="toolbar"><div class="tabs" role="tablist">' + kinds.map(([kind, text]) => '<button role="tab" type="button" data-livechat-kind="' + kind + '" aria-selected="' +
       (kind === LIVECHAT.kind) + '">' + esc(text) + "</button>").join("") + "</div>" +
@@ -725,7 +725,8 @@ async function loadLiveChat() {
     answer = await reply.json();
   } catch (error) { answer = { error: String(error) }; }
   if (asked !== LIVECHAT.asked) return;
-  LIVECHAT.whispers = answer.whispers !== false;
+  const whispers = answer.whispers !== false;
+  if (whispers !== LIVECHAT.whispers) { LIVECHAT.whispers = whispers; if (!whispers && LIVECHAT.kind === "whisper") LIVECHAT.kind = ""; drawLiveChat(); }
   const lines = Array.isArray(answer.lines) ? answer.lines : { error: answer.error || "?" };
   const key = JSON.stringify(lines);
   if (key === LIVECHAT.key && LIVECHAT.lines) return;
