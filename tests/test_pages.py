@@ -33,7 +33,7 @@ class PagesTest(unittest.TestCase):
             self.assertRegex(text, r'class="nav-group"[^>]*data-level="%s"[^>]*hidden' % level)
 
     def test_shared_page_builds_from_crlf_files(self):
-        """The Builder, 05/12: the package ships the files in CRLF, and the shared page was not built from them."""
+        """05/12: the package ships the files in CRLF, and the shared page was not built from them."""
         import shutil
         import tempfile
         here = tempfile.mkdtemp()
@@ -143,11 +143,16 @@ class ZonesTest(unittest.TestCase):
             self.assertEqual(squidbots.server_logs(ctx, {"file": [name]})["lines"], [], name)    # only the listed names
 
     def test_logs_leak_nothing(self):
-        """The Pilot, 05/12: no password, connection string, address or e-mail leaves a journal; Chat.log, Auth.log and
+        """No password, connection string, address or e-mail leaves a journal; Chat.log, Auth.log and
         bot-accounts.log are never listed."""
         secrets = ['LoginDatabaseInfo = "127.0.0.1;3306;acore;S3cretPw;acore_auth"', "account set password bob hunter22 hunter22",
                    "mysql.exe -uroot -pTopSecret1 -e x", "Ra.Password = RaPass9", "SOAP.Password=SoapPass8", "player from 10.1.2.3 mail a.b@c.de",
-                   "token=abcdefABCDEF0123456789abcdefABCDEF12", "https://u:UrlPass7@host/x", "client fe80::1:2:3 in"]
+                   "token=abcdefABCDEF0123456789abcdefABCDEF12", "https://u:UrlPass7@host/x", "client fe80::1:2:3 in",
+                   "2026-12-05 10:00:00 Command: account create NEWONE CreatePw1 [Player: GM (Account: 5) X: 1 Y: 2 Z: 3]",
+                   "> .account create NEWTWO CreatePw2", "Command: .account password OldPw3 NewPw4 NewPw4",
+                   "account set password BOB SetPw5 SetPw5", "account set 2fa BOB TwoFaSecret6", "account 2fa setup TwoFaCode7",
+                   "account set sec email BOB mail8@x.y mail8@x.y", "account set sec regmail BOB RegMail9",
+                   "account set gmlevel BOB 2 -1"]
         self.write("Server.log", secrets)
         for name in ("Chat.log", "Auth.log", "bot-accounts.log"):
             self.write(name, ["whisper S3cretPw"])
@@ -155,9 +160,12 @@ class ZonesTest(unittest.TestCase):
         out = squidbots.server_logs(ctx, {"file": ["Server.log"]})
         self.assertEqual([f["name"] for f in out["files"]], ["Server.log"])
         text = "\n".join(out["lines"])
-        for secret in ("S3cretPw", "hunter22", "TopSecret1", "RaPass9", "SoapPass8", "10.1.2.3", "a.b@c.de", "0123456789abcdef", "UrlPass7", "fe80"):
+        for secret in ("S3cretPw", "hunter22", "TopSecret1", "RaPass9", "SoapPass8", "10.1.2.3", "a.b@c.de", "0123456789abcdef", "UrlPass7", "fe80",
+                       "CreatePw1", "CreatePw2", "OldPw3", "NewPw4", "SetPw5", "TwoFaSecret6", "TwoFaCode7", "mail8", "RegMail9"):
             self.assertNotIn(secret, text)
         self.assertEqual(squidbots.server_logs(ctx, {"file": ["Server.log"], "q": ["S3cret"]})["lines"], [])   # no guessing by search
+        self.assertIn("account create NEWONE ***", text)                     # who was made stays readable
+        self.assertIn("account set gmlevel BOB 2 -1", text)
         for name in ("Chat.log", "Auth.log", "bot-accounts.log"):
             self.assertEqual(squidbots.server_logs(ctx, {"file": [name]})["lines"], [], name)
 

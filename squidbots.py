@@ -386,10 +386,13 @@ BAD_LINE = re.compile(r"error|warn|fail|crash|assert|exception", re.I)
 # Auth.log (their addresses) nor bot-accounts.log (the bots' passwords).
 SERVER_LOG_NAMES = re.compile(r"^(?:Server|Errors|DBErrors|CoaBots|Playerbots|BotLoot|GM|ALE|world-console|auth-console|supervisor"
                               r"|update-[\w.-]+)\.log$", re.I)
-# What a line may hide: masked before it is searched or sent (CoA-Siteweb's rules, 05/12).
+# What a line may hide: masked before it is searched or sent.
 SECRETS = [
     (re.compile(r"\x1b\[[0-9;]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]"), ""),                                   # ANSI codes, control characters
-    (re.compile(r"(account\s+set\s+password\s+\S+\s+)\S+(\s+\S+)?", re.I), r"\1***"),
+    # The console's account commands, as a game master or the console types them (GM.log, world-console.log, Server.log):
+    # every argument that may be a password, a 2FA secret or a mail. "account set gmlevel" and "account set addon" keep theirs.
+    (re.compile(r"(\.?\baccount\s+(?:create\s+\S+|password|2fa\s+\S+|set\s+(?:password|2fa)\s+\S+|set\s+sec\S*\s+\S+))\s+\S.*$", re.I), r"\1 ***"),
+    (re.compile(r"(\.?\baccount\s+set\s+(?!gmlevel\b|addon\b)\S+)\s+\S.*$", re.I), r"\1 ***"),
     (re.compile(r"((?:password|passwd|pwd|pass|secret|token|key|apikey|api_key)\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)", re.I), r"\1***"),
     (re.compile(r"((?:Bearer|Basic)\s+)\S+", re.I), r"\1***"),
     (re.compile(r"(\s-p)(?!\s)\S+"), r"\1***"),                                                               # mysql -pPASSWORD

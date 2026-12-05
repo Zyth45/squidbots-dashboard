@@ -254,7 +254,7 @@ function renderVivant() {
   const typing = document.activeElement && document.activeElement.id === "vvLogQ";
   host.innerHTML = banners + (tabs ? '<div class="tabs" role="tablist">' + tabs + "</div>" : "") + '<div id="vivantBody"></div>';
   const vbody = document.getElementById("vivantBody");
-  // A file the realm does not write: say which option makes it, never made-up or zero figures (the Pilot, 09/11).
+  // A file the realm does not write: say which option makes it, never made-up or zero figures.
   const parts = VIVANT_VIEWS[VIVANT_TAB];
   vbody.innerHTML = parts.map(k => '<div class="vivant-part" data-part="' + k + '">' + (parts.length > 1 ? '<h2 class="part-title">' + esc(w.tabs[k]) + "</h2>" : "") +
     '<div class="vivant-part-body"></div></div>').join("");
@@ -750,7 +750,7 @@ function buysCard(w) {
 
 // Enchanters (CoA Bots 3.3.1, the user 25/11: "pouvoir follow même les top enchanteur du serveur horde/ally, les recettes rares
 // apprises"): the ranking by faction and the rare formulas learned (webapp/enchanters.py), then the hourly line below.
-// The feed's quality choice: every formula beyond the trainers (CoA Economy's "rare"), or blue and better (the Pilot 25/11).
+// The feed's quality choice: every formula beyond the trainers (CoA Economy's "rare"), or blue and better.
 let ENCH_MIN = 0;
 document.addEventListener("change", event => {
   if (!event.target.matches("[data-enchmin]")) return;
