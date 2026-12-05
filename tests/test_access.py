@@ -193,8 +193,10 @@ class AccessTest(unittest.TestCase):
         self.assertEqual(three["players"][1]["account"], "ACC2")
         self.assertEqual(len(three["journal"]), 3)
         page = squidbots.shared_files()["index.html"].decode("utf-8")
-        for name in ("vivant", "server", "gm"):
-            self.assertIn('href="#%s" hidden' % name, page)
+        for group, level in (("moderator", 1), ("gm", 2), ("admin", 3)):
+            self.assertIn('data-group="%s" data-level="%d" hidden' % (group, level), page)
+        self.assertNotIn('href="#minds"', page)
+        self.assertNotIn('href="#settings"', page)
 
     def test_a_moderator_answers_tickets_only(self):
         gate = access.Access(lambda sql: [], lambda: ())

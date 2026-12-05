@@ -2312,6 +2312,11 @@ class LanHandler(Handler):
 # ---- the shared page (trial): one address for visitors and game masters, dashboard.json "access"
 SHARED_PAGES = (("armory", "navArmory", "armory"), ("market", "navMarket", "marketPage"), ("server", "navServer", "serverPage"),
                 ("gm", "navGm", "gmPage"))
+# The menu's groups of the shared page, by the GM level that opens them (webapp/access.py checks every request again).
+SHARED_GROUPS = (("moderator", "groupModerator", 1, (("tickets", "tickets", "navTickets", ""), ("reports", "reports", "navReports", ""),
+                                                     ("online", "online", "navOnline", ""))),
+                 ("gm", "groupGm", 2, (("gm", "gm", "navGm", ""), ("accounts", "accounts", "navAccounts", ""), ("activity", "activity", "navActivity", ""))),
+                 ("admin", "groupAdmin", 3, (("control", "server", "navControl", ' data-tabs="control server"'),)))
 _SHARED = {"key": None, "files": {}}
 
 
@@ -2330,7 +2335,8 @@ def shared_files():
     files = dict(public_files())
     source = lambda leaf: open(os.path.join(HERE, "static", leaf), "rb").read().decode("utf-8").replace("\r\n", "\n")  # noqa: E731
     files["static/dashboard.js"] = replace_once(
-        files["static/dashboard.js"].decode("utf-8"), 'const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm"];',
+        files["static/dashboard.js"].decode("utf-8"),
+        'const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm", "tickets", "reports", "online", "accounts", "activity", "control"];',
         'const PRIVATE_PAGES = ["settings", "minds"];').encode("utf-8")
     files["static/access.js"] = source("access.js").encode("utf-8")
     files["static/armory.js"] = source("armory.js").encode("utf-8")
@@ -2339,12 +2345,17 @@ def shared_files():
     living = replace_once(PRIVATE_JS.sub("", source("vivant.js")), "VIVANT_API = null;", 'VIVANT_API = "/api/vivant";')
     files["static/vivant.js"] = replace_once(living, "\nshowVivantPage(PAGE);", "\n").encode("utf-8")       # server.js has its helpers
     page = files["index.html"].decode("utf-8")
-    links = "".join('<a class="nav-link" href="#%s"%s><i class="ico" data-icon="%s" aria-hidden="true"></i><span data-i18n="%s"></span></a>'
-                    % (name, " hidden" if name in ("server", "gm") else "", name, words) for name, words, _host in SHARED_PAGES)
-    mains = "".join('<main class="page" data-page="%s" hidden><div id="%s"></div></main>' % (name, host) for name, _words, host in SHARED_PAGES)
-    page = replace_once(page, 'href="#vivant"', 'href="#vivant" hidden')
+    link = lambda name, icon, words, extra="": ('<a class="nav-link" href="#%s"%s><i class="ico" data-icon="%s" aria-hidden="true"></i>'  # noqa: E731
+                                              '<span data-i18n="%s"></span></a>' % (name, extra, icon, words))
+    links = link("armory", "armory", "navArmory") + link("market", "market", "navMarket")
+    groups = "".join('<div class="nav-group" data-group="%s" data-level="%d" hidden><p class="nav-title" data-i18n="%s"></p>%s</div>'
+                     % (group, level, words, "".join(link(*entry) for entry in entries)) for group, words, level, entries in SHARED_GROUPS)
+    tabs = '<nav class="subtabs" data-set="control"></nav>'
+    mains = "".join('<main class="page" data-page="%s" hidden>%s<div id="%s"></div></main>' % (name, tabs if name in ("server", "gm") else "", host)
+                    for name, _words, host in SHARED_PAGES)
     page = replace_once(page, '<footer id="footer">', mains + '<footer id="footer">')
     page = re.sub(r'(<a class="nav-link" href="#pvp">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
+    page = replace_once(page, '</nav>\n\n<div class="content">', groups + '</nav>\n\n<div class="content">')
     page = re.sub(r'(<script src="static/vivant\.js)', r'<script src="static/access.js"></script><script src="static/armory.js"></script>'
                   r'<script src="static/server.js"></script>\1', page, count=1)
     stamp = lambda m: "static/%s?v=%s" % (m.group(1), hashlib.sha1(files["static/" + m.group(1)]).hexdigest()[:10])  # noqa: E731

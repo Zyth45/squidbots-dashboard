@@ -80,8 +80,13 @@ const WORDS = {
     searchBot: "Search a bot", otherLang: "FR",
     navWorld: "World", navBots: "Bots", navStats: "Stats",
     navChat: "Chat & Loot", navChatOnly: "Chat", navSettings: "Settings", navArmory: "Armory",
+    groupPublic: "Public", groupModerator: "Moderator", groupGm: "Game master", groupAdmin: "Admin",
+    navOverview: "Overview", navRankings: "Rankings", navTickets: "Tickets", navReports: "Reports", navOnline: "Who is online",
+    navAccounts: "Create account", navActivity: "GM activity", navControl: "Server control", navHealth: "Health", navBotsHealth: "Bots health",
     navRealms: "Realms", navServer: "Server", navMarket: "Auction house", navVivant: "Living world", navGm: "Game master", navMinds: "Minds",
-    pageTitles: { world: "World", bots: "Bots", stats: "Stats", realms: "Realms", server: "Server health", vivant: "Living world",
+    pageTitles: { tickets: "Tickets", reports: "Reports from the game", online: "Who is online", accounts: "Create an account", activity: "GM activity",
+      control: "Server control", "vivant/health": "Bots health",
+      world: "World", bots: "Bots", stats: "Stats", realms: "Realms", server: "Server health", vivant: "Living world",
       market: "Auction house", gm: "Game master tools", minds: "Minds: bots that talk (CoA Mind)",
       chat: "Chat & Loot", pvp: "PvP", settings: "Settings", armory: "Armory" },
     realmModes: { coa: "Conquest of Azeroth", wildcard: "Wildcard", reborn: "Warcraft Reborn", dawnrise: "Dawnrise", living: "Squid World" },
@@ -207,8 +212,13 @@ const WORDS = {
     searchBot: "Chercher un bot", otherLang: "EN",
     navWorld: "Monde", navBots: "Bots", navStats: "Statistiques",
     navChat: "Chat et butin", navChatOnly: "Chat", navSettings: "Réglages", navArmory: "Armurerie",
+    groupPublic: "Public", groupModerator: "Modérateur", groupGm: "Maître de jeu", groupAdmin: "Admin",
+    navOverview: "Vue d'ensemble", navRankings: "Classements", navTickets: "Tickets", navReports: "Rapports", navOnline: "Qui est en ligne",
+    navAccounts: "Créer un compte", navActivity: "Activité des GM", navControl: "Contrôle du serveur", navHealth: "Santé", navBotsHealth: "Santé des bots",
     navRealms: "Royaumes", navServer: "Serveur", navMarket: "Hôtel des ventes", navVivant: "Monde vivant", navGm: "Maître de jeu", navMinds: "Minds",
-    pageTitles: { world: "Monde", bots: "Bots", stats: "Statistiques", realms: "Royaumes", server: "Santé du serveur", vivant: "Monde vivant",
+    pageTitles: { tickets: "Tickets", reports: "Rapports du jeu", online: "Qui est en ligne", accounts: "Créer un compte", activity: "Activité des GM",
+      control: "Contrôle du serveur", "vivant/health": "Santé des bots",
+      world: "Monde", bots: "Bots", stats: "Statistiques", realms: "Royaumes", server: "Santé du serveur", vivant: "Monde vivant",
       market: "Hôtel des ventes", gm: "Outils de maître de jeu", minds: "Minds : des bots qui parlent (CoA Mind)",
       chat: "Chat et butin", pvp: "JcJ", settings: "Réglages", armory: "Armurerie" },
     realmModes: { coa: "Conquest of Azeroth", wildcard: "Wildcard", reborn: "Warcraft Reborn", dawnrise: "Dawnrise", living: "Squid World" },
@@ -357,6 +367,11 @@ const NAV_ICONS = {
   "vivant": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16\"/>",
   "gm": "<path d=\"M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z\"/><path d=\"m9 12 2 2 4-4\"/>",
   "minds": "<path d=\"M5 6h14v9H10l-5 4z\"/><path d=\"M9 10h.01M12 10h.01M15 10h.01\"/>",
+  "tickets": "<path d=\"M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4Z\"/><path d=\"M14 7v10\"/>",
+  "reports": "<path d=\"M6 3h9l3 3v15H6Z\"/><path d=\"M9 10h6M9 14h6M9 18h4\"/>",
+  "online": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3 19c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5\"/><circle cx=\"18\" cy=\"8\" r=\"2\"/>",
+  "accounts": "<circle cx=\"10\" cy=\"8\" r=\"4\"/><path d=\"M3 20c1.3-3.5 4-5 7-5s5.7 1.5 7 5M19 8v6M16 11h6\"/>",
+  "activity": "<path d=\"M4 12h4l2-5 4 10 2-5h4\"/>",
   "armory": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6\"/>",
   "settings": "<path d=\"M18.88 9.87L21.41 10.09L21.41 13.91L18.88 14.13L18.37 15.36L18.37 15.36L20.00 17.30L17.30 20.00L15.36 18.37L14.13 18.88L14.13 18.88L13.91 21.41L10.09 21.41L9.87 18.88L8.64 18.37L8.64 18.37L6.70 20.00L4.00 17.30L5.63 15.36L5.12 14.13L5.12 14.13L2.59 13.91L2.59 10.09L5.12 9.87L5.63 8.64L5.63 8.64L4.00 6.70L6.70 4.00L8.64 5.63L9.87 5.12L9.87 5.12L10.09 2.59L13.91 2.59L14.13 5.12L15.36 5.63L15.36 5.63L17.30 4.00L20.00 6.70L18.37 8.64L18.88 9.87Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\"/>"
 };
@@ -367,9 +382,14 @@ for (const node of document.querySelectorAll(".ico[data-icon]")) {
 
 /* ---------------- pages ---------------- */
 // The public copy is read-only: no settings, and no armory (it asks the game database, see static/armory.js).
-const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm"];
+const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm", "tickets", "reports", "online", "accounts", "activity", "control"];
+// Views of one page: the GM page shows one part at a time, each its own entry in the menu.
+const VIEWS = { tickets: "gm", reports: "gm", online: "gm", accounts: "gm", activity: "gm", control: "gm" };
+// Pages that read as one, with tabs at their top: [hash, words of the tab].
+const SUBTABS = { overview: [["world", "navWorld"], ["realms", "navRealms"]], rankings: [["stats", "navStats"], ["bots", "navBots"]],
+  control: [["control", "navControl"], ["server", "navHealth"], ["vivant/health", "navBotsHealth"]] };
 const PAGES = ["realms", "world", "bots", "stats", "chat", "pvp", "server", "vivant", "market", "gm", "minds", "settings", "armory"]
-  .filter(page => !PUBLIC || !PRIVATE_PAGES.includes(page));
+  .concat(Object.keys(VIEWS)).filter(page => !PUBLIC || !PRIVATE_PAGES.includes(page));
 if (PUBLIC) {
   for (const page of PRIVATE_PAGES) {
     for (const node of document.querySelectorAll('.nav-link[href="#' + page + '"]')) node.remove();
@@ -381,18 +401,31 @@ function hashParts() {
   try { hash = decodeURIComponent(hash); } catch (error) { /* a malformed link: take it as it is */ }
   return hash.split("/");
 }
-let PAGE = "world";
+let PAGE = "world", VIEW = "world";
+function renderSubTabs() {
+  for (const nav of document.querySelectorAll(".subtabs")) {
+    const tabs = (SUBTABS[nav.dataset.set] || []).filter(([hash]) => PAGES.includes(hash.split("/")[0]) &&
+      !(hash === "realms" && (!REALMS || REALMS.length < 2)));
+    const mine = tabs.some(([hash]) => hash === VIEW);
+    nav.hidden = tabs.length < 2 || !mine;
+    nav.innerHTML = nav.hidden ? "" : tabs.map(([hash, words]) => '<a href="#' + hash + '"' + (hash === VIEW ? ' aria-current="page"' : "") + ">" + esc(W[words]) + "</a>").join("");
+  }
+}
 function showPage() {
   const wanted = hashParts()[0];
   // Old links to the loot (and a short "#loot") open Living world > General loot.
   if (wanted === "loot") { location.replace("#vivant/loot"); return; }
-  PAGE = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
+  VIEW = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
+  if (VIEW === "vivant" && hashParts()[1] === "health") VIEW = "vivant/health";
+  PAGE = VIEWS[VIEW] || VIEW.split("/")[0];
   for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE;
   for (const link of document.querySelectorAll(".nav-link")) {
-    if (link.getAttribute("href") === "#" + PAGE) link.setAttribute("aria-current", "page");
+    const also = (link.dataset.tabs || "").split(" ").concat(VIEW === "vivant/health" && link.getAttribute("href") === "#control" ? ["vivant/health"] : []);
+    if (link.getAttribute("href") === "#" + VIEW || also.includes(VIEW)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.getElementById("pageTitle").textContent = W.pageTitles[PAGE];
+  document.getElementById("pageTitle").textContent = W.pageTitles[VIEW] || W.pageTitles[PAGE];
+  renderSubTabs();
   renderRealmChip();
   if (PAGE === "pvp") loadPvp();
   if (PAGE === "realms") renderRealms();
@@ -439,7 +472,7 @@ async function loadRealms() {
   }
   renderRealmSwitch();
   renderRealmChip();
-  for (const node of document.querySelectorAll('.nav-link[href="#realms"]')) node.hidden = REALMS.length < 2;
+  renderSubTabs();
   for (const node of document.querySelectorAll('.nav-link[href="#settings"]')) node.hidden = !CONFIG_EDIT;
   for (const id of ["arenaBotsCard", "botLangCard", "logSetupChatCard", "logSetupPvpCard"]) {
     const card = document.getElementById(id);

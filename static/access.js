@@ -48,7 +48,7 @@ function renderAccess() {
   const words = XW();
   accessBox.innerHTML = ME.level ? '<span class="pill"><b>' + esc(ME.name) + '</b> <span class="meta">' + esc(words.level(ME.level)) + '</span></span><button class="btn small" type="button" data-access="out">' + esc(words.signOut) + "</button>"
     : '<button class="btn small gold" type="button" data-access="in">' + esc(words.signIn) + "</button>";
-  for (const page in GM_PAGES) for (const link of document.querySelectorAll('.nav-link[href="#' + page + '"]')) link.hidden = !ME.level;
+  for (const group of document.querySelectorAll(".nav-group[data-level]")) group.hidden = ME.level < Number(group.dataset.level);
 }
 function openSignIn() {
   const words = XW();
@@ -92,12 +92,12 @@ async function loadMe() {
 }
 
 /* ---------------- the pages the shared page adds ---------------- */
-const GM_PAGES = { vivant: "vivantPage", server: "serverPage", gm: "gmPage" };
+const GM_PAGES = { server: "serverPage", gm: "gmPage" };
 function showShared() {
   showServerPage("");
   showVivantPage("");
   if (!ME.level) {                             // signed out: nothing a game master saw stays in the page
-    VIVANT = PERF = GMDATA = null;
+    PERF = GMDATA = null;
     for (const page in GM_PAGES) document.getElementById(GM_PAGES[page]).innerHTML = page === PAGE ? '<div class="banner">' + esc(XW().needed) + "</div>" : "";
   }
   if (PAGE === "armory") renderArmory();
@@ -111,14 +111,12 @@ function trimGm() {
   for (const row of host.querySelectorAll(".gm-row")) if (!row.querySelector("[data-gm]")) row.remove();
   if (!ME.may.includes("restart")) for (const card of host.querySelectorAll(".gm-world")) card.remove();
   if (!ME.may.includes("newaccount")) for (const card of host.querySelectorAll(".gm-account")) card.remove();
-  if (host.querySelector(".gm-console")) host.insertAdjacentHTML("beforeend", '<section class="card"><h2>' + esc(words.soonTitle) + "</h2><ul>" + words.soon.map(s => "<li>" + esc(s) + "</li>").join("") + "</ul></section>");
+  if (host.querySelector(".gm-console")) host.insertAdjacentHTML("beforeend", '<section class="card" data-view="gm"><h2>' + esc(words.soonTitle) + "</h2><ul>" + words.soon.map(s => "<li>" + esc(s) + "</li>").join("") + "</ul></section>");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const draw = renderGm;
-  renderGm = () => { if (!ME.level) return; draw(); trimGm(); };
-  const living = showVivantPage;
-  showVivantPage = page => living(ME.level ? page : "");
+  renderGm = () => { if (!ME.level) return; draw(); trimGm(); gmShowView(); };
   window.addEventListener("hashchange", showShared);
   document.getElementById("langButton").addEventListener("click", () => { renderAccess(); showShared(); });
   renderAccess();

@@ -392,6 +392,33 @@ function gmTicketsHtml() {
       : '<p class="empty">' + esc(words.gmNoTicket) + "</p>") + '<p class="gm-result" id="gmTicketResult"></p></section>';
 }
 
+// One part of the GM page at a time, each its own entry in the menu (static/dashboard.js VIEWS); the GM activity is its own card.
+function gmViews(host, words, waiting, online) {
+  const mark = (selector, view) => { for (const node of host.querySelectorAll(selector)) node.dataset.view = view; };
+  mark(".gm-console", "gm"); mark(".gm-world", "control"); mark(".gm-tickets", "tickets"); mark(".gm-reports", "reports");
+  mark(".gm-account", "accounts"); mark(".grid.wide", "online");
+  const title = host.querySelector("h2.later"), list = host.querySelector(".gm-journal");
+  if (title && list) {
+    const card = document.createElement("section");
+    card.className = "card gm-activity";
+    card.dataset.view = "activity";
+    title.classList.remove("later");
+    card.append(title, list);
+    host.append(card);
+  }
+  host.insertAdjacentHTML("afterbegin", waiting || !online ? '<p class="banner gm-why">' + esc(waiting ? words.gmNotReadyWhy : words.gmOffline) + "</p>" : "");
+  gmShowView();
+}
+function gmShowView() {
+  const host = document.getElementById("gmPage");
+  if (!host) return;
+  const view = typeof VIEW === "string" && typeof VIEWS === "object" && VIEWS[VIEW] === "gm" ? VIEW : "gm";
+  for (const node of host.children) {
+    if (node.dataset.view) node.hidden = node.dataset.view !== view;
+    if (node.classList.contains("gm-why")) node.hidden = view === "gm";
+  }
+}
+
 function gmReportsHtml() {
   const words = SW(), rep = GMDATA.reports || {}, errors = rep.errors || {};
   const game = rep.game || [], bugs = rep.bugs || [], surveys = rep.surveys || [];
@@ -471,6 +498,7 @@ function renderGm() {
         : '<p class="empty">' + esc(words.gmNone) + "</p>") + "</section>" +
     '<section class="card gm-actions">' + (pick ? gmActionsHtml(pick) : '<h2>' + esc(words.gmActions.replace(/\s+$/, "")) + '</h2><p class="empty">' + esc(words.gmPick) + "</p>") +
       '<h2 class="later">' + esc(words.gmJournal) + '</h2><ul class="gm-journal">' + (journal || '<li class="empty">' + esc(words.gmJournalEmpty) + "</li>") + "</ul></section></div>";
+  gmViews(host, words, waiting, online);
   if (waiting || !online) host.querySelectorAll("[data-gm]").forEach(button => {   // every action goes through the console
     if (!["cancelstop", "schedule"].includes(button.dataset.gm)) { button.disabled = true; button.title = waiting ? words.gmNotReadyWhy : words.gmOffline; }
   });
@@ -574,7 +602,7 @@ function showServerPage(page) {
   clearInterval(perfTimer);
   if (page === "server") { loadPerf(); perfTimer = setInterval(() => { if (!document.hidden) loadPerf(); }, 30000); }
   if (page === "market") loadMarket();
-  if (page === "gm") { loadGm(); perfTimer = setInterval(() => { if (!document.hidden && !gmBusy()) loadGm(); }, 10000); }
+  if (page === "gm") { gmShowView(); loadGm(); perfTimer = setInterval(() => { if (!document.hidden && !gmBusy()) loadGm(); }, 10000); }
 }
 
 document.getElementById("langButton").addEventListener("click", () => {
