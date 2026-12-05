@@ -607,7 +607,7 @@ function showServerPage(page) {
 
 document.getElementById("langButton").addEventListener("click", () => {
   if (PAGE === "server") renderPerf();
-  if (PAGE === "market") renderMarket();
+  if (PAGE === "market" || VIEW === "economy") renderMarket();
   if (PAGE === "gm") renderGm();
 });
-showServerPage(PAGE);
+showServerPage(VIEW === "economy" ? "market" : PAGE);

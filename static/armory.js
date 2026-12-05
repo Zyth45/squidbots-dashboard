@@ -14,6 +14,7 @@ const ARMORY_WORDS = {
     topItemLevel: "Top item level", topAchievements: "Top achievement points", topAchievementCount: "Top achievements",
     topAll: "All", topPlayers: "Players", topBots: "Bots", topNone: "Nobody yet.", topBotsNoAchievements: "The bots earn no achievements.",
     topEvery: (at, min) => "as of " + at + ", read again every " + min + " min", topIlvlHelp: "Average item level worn, 10 pieces at least.",
+    unitIlvl: "item level", unitPoints: "points", unitCount: "achievements",
     bot: "bot", hoursPlayed: h => h + " h played", seeOnMap: "See on the map", guildNone: "no guild",
     loading: "Loading…", failed: "The dashboard did not answer.", level: "Level",
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
@@ -65,6 +66,7 @@ const ARMORY_WORDS = {
     topItemLevel: "Meilleur niveau d'objet", topAchievements: "Meilleurs points de hauts faits", topAchievementCount: "Le plus de hauts faits",
     topAll: "Tous", topPlayers: "Joueurs", topBots: "Bots", topNone: "Personne pour l'instant.", topBotsNoAchievements: "Les bots n'obtiennent pas de hauts faits.",
     topEvery: (at, min) => "au " + at + ", relu toutes les " + min + " min", topIlvlHelp: "Niveau d'objet moyen porté, 10 pièces au moins.",
+    unitIlvl: "niveau d'objet", unitPoints: "points", unitCount: "hauts faits",
     bot: "bot", hoursPlayed: h => h + " h jouées", seeOnMap: "Voir sur la carte", guildNone: "sans guilde",
     loading: "Chargement…", failed: "Le dashboard n'a pas répondu.", level: "Niveau",
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
@@ -181,10 +183,14 @@ function renderTops() {
   if (!host || !data) return;
   if (data.error) { host.innerHTML = '<p class="empty bad-text">' + esc(data.error) + "</p>"; return; }
   const kinds = [["all", words.topAll], ["players", words.topPlayers], ["bots", words.topBots]];
-  const list = (rows, unit, empty) => rows.length ? '<ol class="top-list">' + rows.map(c =>
-      '<li><a class="link" href="#armory/' + encodeURIComponent(c.name) + '">' + factionDot(c.faction) + "<b>" + esc(c.name) + "</b>"
-      + (c.bot ? '<span class="badge">' + esc(words.bot) + "</span>" : "") + '<span class="meta">' + esc(c.class) + " · " + c.level + "</span>"
-      + '<span class="top-value">' + num(c.value) + (unit ? " " + esc(unit) : "") + "</span></a></li>").join("") + "</ol>"
+  // One card a line, as on the game's site: the rank, the name and "Level 60 Class", the value and its unit; the edge in the
+  // faction's colour, the first three ranks in gold, silver and bronze.
+  const list = (rows, unit, empty) => rows.length ? '<ol class="top-list">' + rows.map((c, i) =>
+      '<li><a class="top-row ' + esc(c.faction || "") + (i < 3 ? " top-" + (i + 1) : "") + '" href="#armory/' + encodeURIComponent(c.name) + '">'
+      + '<span class="top-rank">' + (i + 1) + '</span><span class="top-who"><b>' + esc(c.name) + "</b>"
+      + '<span class="meta">' + esc(words.level) + " " + c.level + " " + esc(c.class)
+      + (c.bot ? ' <span class="badge">' + esc(words.bot) + "</span>" : "") + "</span></span>"
+      + '<span class="top-value"><b>' + num(c.value) + "</b>" + (unit ? '<span class="meta">' + esc(unit) + "</span>" : "") + "</span></a></li>").join("") + "</ol>"
     : '<p class="empty">' + esc(empty) + "</p>";
   const column = (title, sub, rows, unit, empty) => '<div><h2>' + esc(title) + "</h2>" + (sub ? '<p class="meta">' + esc(sub) + "</p>" : "")
     + list(rows, unit, empty) + "</div>";
@@ -193,9 +199,9 @@ function renderTops() {
   host.innerHTML = '<div class="tabs" role="tablist">' + kinds.map(([k, label]) => '<button type="button" role="tab" data-top="' + k
       + '" aria-selected="' + (k === ARMORY_TOP_KIND) + '">' + esc(label) + "</button>").join("") + "</div>"
     + '<div class="grid two top-columns">'
-    + column(words.topItemLevel, words.topIlvlHelp, (data.itemLevel || {})[ARMORY_TOP_KIND] || [], "", words.topNone)
+    + column(words.topItemLevel, words.topIlvlHelp, (data.itemLevel || {})[ARMORY_TOP_KIND] || [], words.unitIlvl, words.topNone)
     + (achievements === null ? "" : column(data.unit === "points" ? words.topAchievements : words.topAchievementCount, "", achievements,
-      "", ARMORY_TOP_KIND === "bots" ? words.topBotsNoAchievements : words.topNone))
+      data.unit === "points" ? words.unitPoints : words.unitCount, ARMORY_TOP_KIND === "bots" ? words.topBotsNoAchievements : words.topNone))
     + '</div><p class="meta">' + esc(words.topEvery(at, Math.round(data.every / 60))) + "</p>";
 }
 document.addEventListener("click", event => {

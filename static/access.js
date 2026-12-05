@@ -109,7 +109,8 @@ function showShared() {
   }
   if (PAGE === "armory") renderArmory();
   if (PAGE === "vivant") showVivantPage(PAGE);
-  if (PAGE === "market" || (ME.level && PAGE in GM_PAGES)) showServerPage(PAGE);
+  if (VIEW === "economy") showServerPage("market");          // the auction house, under the bots' economy
+  else if (ME.level && PAGE in GM_PAGES) showServerPage(PAGE);
 }
 // Only the actions this account may do, and what is not there yet, said as such.
 function trimGm() {

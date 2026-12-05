@@ -244,23 +244,22 @@ function renderVivant() {
   if (!host || !VIVANT) return;
   const w = VW();
   if (VIVANT.error && !VIVANT.world) { host.innerHTML = '<div class="banner">' + esc(VIVANT.error) + "</div>"; return; }
-  // Four tabs; World life sits under Population, the enchanters and the loot under Economy. The health of the bots is the
-  // administrators' (Server control > Bots health, "#vivant/health"): it has no tab here.
-  const health = typeof VIEW === "string" && VIEW === "vivant/health";
-  VIVANT_TAB = health ? "health" : VIVANT_PARENT[VIVANT_TAB] || (VIVANT_TAB === "health" || !w.tabs[VIVANT_TAB] ? "population" : VIVANT_TAB);
-  const tabs = health ? "" : VIVANT_SHOWN.map(k => '<button type="button" role="tab" data-vivant="' + k + '" aria-selected="' + (k === VIVANT_TAB) + '">' +
-    esc(w.tabs[k]) + "</button>").join("");
+  // No tabs any more (the user, 05/12): each part has its menu entry. Living world: what the bots do, the world's life and
+  // their gear; Economy (with the auction house below where the page has one); Groups & dungeons; the health of the bots is
+  // the administrators' (Server control > Bots health, "#vivant/health").
+  VIVANT_TAB = typeof VIEW === "string" && VIVANT_VIEWS[VIEW] ? VIEW : "vivant";
+  const tabs = "";
   const banners = (VIVANT.demo && VIVANT.demo.length ? '<div class="banner">' + esc(w.demo(VIVANT.demo.join(", "))) + "</div>" : "") +
     (VIVANT.stale && VIVANT.stale.length ? '<div class="banner">' + esc(w.stale(VIVANT.stale.join(", "))) + "</div>" : "");
   const typing = document.activeElement && document.activeElement.id === "vvLogQ";
   host.innerHTML = banners + (tabs ? '<div class="tabs" role="tablist">' + tabs + "</div>" : "") + '<div id="vivantBody"></div>';
   const vbody = document.getElementById("vivantBody");
   // A file the realm does not write: say which option makes it, never made-up or zero figures (the Pilot, 09/11).
-  const parts = { population: ["population", "monde"], economy: ["economy", "enchanters", "loot"] }[VIVANT_TAB] || [VIVANT_TAB];
+  const parts = VIVANT_VIEWS[VIVANT_TAB];
   vbody.innerHTML = parts.map(k => '<div class="vivant-part" data-part="' + k + '">' + (parts.length > 1 ? '<h2 class="part-title">' + esc(w.tabs[k]) + "</h2>" : "") +
     '<div class="vivant-part-body"></div></div>').join("");
   for (const k of parts) vivantPart(k, vbody.querySelector('[data-part="' + k + '"] .vivant-part-body'), w);
-  if (VIVANT_TAB === "health") {           // the world's journal, under the health of the world (6 tabs became 5)
+  if (VIVANT_TAB === "vivant/health") {           // the world's journal, under the health of the world (6 tabs became 5)
     vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + (PUBLIC ? "" : '<div id="vvEvents"></div>'));
     if (!PUBLIC) vivantEvents(document.getElementById("vvEvents"), w);
   }
@@ -269,8 +268,7 @@ function renderVivant() {
   if (q && typing) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
-const VIVANT_SHOWN = ["population", "economy", "equipment", "groups"];
-const VIVANT_PARENT = { monde: "population", enchanters: "economy", loot: "economy" };
+const VIVANT_VIEWS = { vivant: ["population", "monde", "equipment"], economy: ["economy", "enchanters", "loot"], groups: ["groups"], "vivant/health": ["health"] };
 function vivantPart(tab, body, w) {
   const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world" }[tab];   // equipment: the database
   if ((VIVANT.missing || []).includes(topic)) {
@@ -306,13 +304,14 @@ function vivantPopulation(body, w) {
     (ev.factions ? whoRow(w.alliance, ev.factions.alliance) + whoRow(w.horde, ev.factions.horde) : "") + whoRow(w.whoCols[3], ev.total) + "</tbody></table></div></section>";
   body.innerHTML = topicError(d) + vivantFigures(head.concat([
     h.stuck ? [w.stuck, num(h.stuck.length), ""] : [stuckLabel(w, (stuckDay() || {}).since), (stuckDay() || {}).count || "–", stuckDay() ? (stuckDay().journal ? w.fromEvents : "") : w.soon],
-    [w.inBg, num(bgCount), acts.pvp == null || ev ? "" : w.pvpAll(num(acts.pvp))]])) + everyoneCard + levelingCard(w, d.leveling) +
-    '<div class="grid two"><section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div></section>' +
-    '<section class="card"><h2>' + esc(w.activities) + '</h2><div class="splits" id="vvActFamilies"></div>' +
+    [w.inBg, num(bgCount), acts.pvp == null || ev ? "" : w.pvpAll(num(acts.pvp))]])) +
+    // What they do and the capitals first (the user, 05/12: "une donnée importante"), then where they are.
+    '<div class="grid two"><section class="card"><h2>' + esc(w.activities) + '</h2><div class="splits" id="vvActFamilies"></div>' +
     fold("acts", w.actDetail, '<div class="splits" id="vvActs"></div>') +
     '<h2 class="later">' + esc(w.capitals) + '</h2><div class="splits" id="vvCaps"></div>' +
     fold("souls", w.settingsLike, '<h2 class="later">' + esc(w.souls) + '</h2><div class="splits" id="vvSouls"></div>' +
-      '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section></div>";
+      '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section>" +
+    '<section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div></section></div>' + everyoneCard + levelingCard(w, d.leveling);
   const sides = z => { const f = z.faction || {}; return f.alliance == null && f.horde == null ? "" : w.alliance + " " + num(f.alliance || 0) + " · " + w.horde + " " + num(f.horde || 0); };
   if (d.leveling && document.getElementById("vvHourly")) levelCharts(w, d.leveling);
   dayLines(document.getElementById("vvLevelDays"), w, (VIVANT.gear || {}).days, [["p90", "var(--gold-bright)"], ["p50", "var(--gold)"], ["p10", "#c96b3a"]]
@@ -957,8 +956,6 @@ document.addEventListener("click", event => {
 function showVivantPage(page) {
   clearInterval(vivantTimer);
   if (page !== "vivant") return;
-  const asked = hashParts()[1];          // "#vivant/loot": open on that tab (or the one it sits under)
-  if (asked && VW().tabs[asked]) VIVANT_TAB = VIVANT_PARENT[asked] || asked;
   loadVivant();
   vivantTimer = setInterval(() => { if (!document.hidden) loadVivant(); }, 15000);
 }

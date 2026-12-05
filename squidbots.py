@@ -2352,21 +2352,21 @@ def shared_files():
     files["static/access.js"] = source("access.js").encode("utf-8")
     files["static/armory.js"] = source("armory.js").encode("utf-8")
     # access.js opens these pages itself, once it knows who is there.
-    files["static/server.js"] = replace_once(source("server.js"), "\nshowServerPage(PAGE);", "\n").encode("utf-8")
+    files["static/server.js"] = replace_once(source("server.js"), '\nshowServerPage(VIEW === "economy" ? "market" : PAGE);', "\n").encode("utf-8")
     files["static/minds.js"] = replace_once(source("minds.js"), "\nshowMindsPage(PAGE);", "\n").encode("utf-8")
     living = replace_once(PRIVATE_JS.sub("", source("vivant.js")), "VIVANT_API = null;", 'VIVANT_API = "/api/vivant";')
     files["static/vivant.js"] = replace_once(living, "\nshowVivantPage(PAGE);", "\n").encode("utf-8")       # server.js has its helpers
     page = files["index.html"].decode("utf-8")
     link = lambda name, icon, words, extra="": ('<a class="nav-link" href="#%s"%s><i class="ico" data-icon="%s" aria-hidden="true"></i>'  # noqa: E731
                                               '<span data-i18n="%s"></span></a>' % (name, extra, icon, words))
-    links = link("armory", "armory", "navArmory") + link("market", "market", "navMarket")
+    links = link("armory", "armory", "navArmory")          # the auction house: under Economy (#economy)
     groups = "".join('<div class="nav-group" data-group="%s" data-level="%d" hidden><p class="nav-title" data-i18n="%s"></p>%s</div>'
                      % (group, level, words, "".join(link(*entry) for entry in entries)) for group, words, level, entries in SHARED_GROUPS)
     tabs = '<nav class="subtabs" data-set="control"></nav>'
     mains = "".join('<main class="page" data-page="%s" hidden>%s<div id="%s"></div></main>' % (name, tabs if name in ("server", "gm") else "", host)
                     for name, _words, host in SHARED_PAGES)
     page = replace_once(page, '<footer id="footer">', mains + '<footer id="footer">')
-    page = re.sub(r'(<a class="nav-link" href="#pvp">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
+    page = re.sub(r'(<a class="nav-link" href="#chat">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
     page = replace_once(page, '</nav>\n\n<div class="content">', groups + '</nav>\n\n<div class="content">')
     page = re.sub(r'(<script src="static/vivant\.js)', r'<script src="static/access.js"></script><script src="static/armory.js"></script>'
                   r'<script src="static/server.js"></script><script src="static/minds.js"></script>\1', page, count=1)
