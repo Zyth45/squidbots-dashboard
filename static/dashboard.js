@@ -428,7 +428,11 @@ function showPage() {
   for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE && !(VIEW === "economy" && page.dataset.page === "market");
   for (const link of document.querySelectorAll(".nav-link")) {
     const also = (link.dataset.tabs || "").split(" ").concat(VIEW === "vivant/health" && link.getAttribute("href") === "#control" ? ["vivant/health"] : []);
-    if (link.getAttribute("href") === "#" + VIEW || also.includes(VIEW)) link.setAttribute("aria-current", "page");
+    if (link.getAttribute("href") === "#" + VIEW || also.includes(VIEW)) {
+      link.setAttribute("aria-current", "page");
+      // On a phone the menu is a bar that may scroll sideways: keep the current page's icon in sight.
+      if (link.offsetParent && link.parentElement.closest(".side").scrollWidth > innerWidth) link.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     else link.removeAttribute("aria-current");
   }
   document.getElementById("pageTitle").textContent = W.pageTitles[VIEW] || W.pageTitles[PAGE];

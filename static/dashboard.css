@@ -898,9 +898,17 @@ tbody tr:hover td { background: var(--tint); }
 
 @media (max-width: 760px) {
   .side { background: rgba(3, 10, 15, .96); }
-  /* Eleven pages on a phone: the icons alone, the page title says where you are. */
+  /* Up to 18 pages on a phone: the icons alone, the page title says where you are. The bar scrolls sideways when they
+     do not fit (a game master's menu), each icon keeps a thumb's width. */
   .nav-link span { display: none; }
-  .nav-link { padding: 6px 0; }
+  .nav-link { padding: 6px 0; flex: 1 0 44px; }
+  .side { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .side::-webkit-scrollbar { display: none; }
+  /* Wide tables outside a .scroll box (the alts, IA Legends) scroll inside their card, never widen the page. */
+  table.legends { display: block; overflow-x: auto; }
+  /* A grid's card may shrink below its content's width (a long name, a table): it scrolls inside, the page does not. */
+  .grid > *, .world-layout > *, .bots-layout > * { min-width: 0; }
+  .grid > .card { overflow-x: auto; }
 }
 
 /* the launcher's line icons in the menu */
@@ -1033,6 +1041,6 @@ body.viewing-as nav.side { box-shadow: inset -3px 0 0 var(--gold-bright); }
 .top-who { display: flex; flex-direction: column; min-width: 0; }
 .top-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-who .badge { margin-left: 4px; font-size: 10px; }
-.top-value { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; }
+.top-value { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; flex: none; }
 .top-value b { color: var(--gold-bright, #f2c264); font-size: 1.1em; font-variant-numeric: tabular-nums; }
 .top-columns h2 { margin-top: 0; }
