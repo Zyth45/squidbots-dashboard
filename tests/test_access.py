@@ -150,7 +150,9 @@ class AccessTest(unittest.TestCase):
         self.refused(lambda: check(chef, action="kick", guid=99), 404)
 
     def test_levels_in_settings(self):
-        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"moderate": 3, "power": 3, "gifts": 3, "world": 3, "accounts": 2})
+        self.assertEqual(access.levels({"moderate": 3, "power": 0, "gifts": "2"}), {"tickets": 1, "moderate": 3, "power": 3, "gifts": 3, "world": 3, "accounts": 2})
+        self.assertEqual(access.levels({"tickets": 2, "moderate": 1})["tickets"], 2)
+        self.assertEqual(access.levels({"moderate": 1})["moderate"], 2)          # only the tickets go down to a moderator
 
     def test_home(self):
         for address, home in (("127.0.0.1", True), ("10.0.0.4", True), ("100.64.1.2", True), ("::ffff:10.0.0.4", True),
@@ -169,10 +171,36 @@ class AccessTest(unittest.TestCase):
     def test_game_masters_pages(self):
         import squidbots
         asked = {path: level for path, (level, _work) in squidbots.SharedHandler.GET.items()}
-        self.assertEqual({path for path, level in asked.items() if level == 2}, {"/api/gm", "/api/perf", "/api/vivant"})
+        self.assertEqual({path: asked[path] for path in ("/api/gm", "/api/perf", "/api/vivant")}, {"/api/gm": 1, "/api/perf": 3, "/api/vivant": 0})
+        self.assertEqual(squidbots.SharedHandler.POST["/api/gm"][0], 1)
+
+    def test_what_each_level_reads_of_the_gm_page(self):
+        import squidbots
+        def data():
+            return {"world": {"countdown": None}, "tickets": [1], "reports": {}, "journal": [{"action": "ticketanswer"}, {"action": "kick"}, {"action": "restart"}],
+                    "players": [{"name": "A", "online": True, "account": "ACC", "gm": 2, "banned": False, "muted": True},
+                                {"name": "B", "online": False, "account": "ACC2", "gm": 0, "banned": True, "muted": False}]}
+        one = squidbots.gm_for(data(), 1)
+        self.assertNotIn("world", one)
+        self.assertEqual([(p["name"], p["account"], p["gm"], p["muted"]) for p in one["players"]], [("A", "", 0, False)])
+        self.assertEqual([j["action"] for j in one["journal"]], ["ticketanswer"])
+        two = squidbots.gm_for(data(), 2)
+        self.assertNotIn("world", two)
+        self.assertEqual([(p["name"], p["account"]) for p in two["players"]], [("A", ""), ("B", "")])
+        self.assertEqual([j["action"] for j in two["journal"]], ["ticketanswer", "kick"])
+        three = squidbots.gm_for(data(), 3)
+        self.assertIn("world", three)
+        self.assertEqual(three["players"][1]["account"], "ACC2")
+        self.assertEqual(len(three["journal"]), 3)
         page = squidbots.shared_files()["index.html"].decode("utf-8")
         for name in ("vivant", "server", "gm"):
             self.assertIn('href="#%s" hidden' % name, page)
+
+    def test_a_moderator_answers_tickets_only(self):
+        gate = access.Access(lambda sql: [], lambda: ())
+        self.assertTrue(all(gate.may(1, a) for a in ("ticketanswer", "ticketnote", "ticketclose")))
+        self.assertFalse(any(gate.may(1, a) for a in ("announce", "kick", "revive", "newaccount", "restart", "schedule")))
+        self.assertFalse(gate.may(0, "ticketanswer"))
 
     def test_the_world_is_for_administrators_only(self):
         self.assertEqual(access.levels({"world": 2})["world"], 3)

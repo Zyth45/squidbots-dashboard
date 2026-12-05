@@ -1880,6 +1880,20 @@ def gm_overview(ctx):
     return data
 
 
+def gm_for(data, level):
+    """What a GM of this level reads of the GM page; the page hides the rest too, but this is the rule. A moderator (1):
+    the tickets, the reports from the game, who is online. A game master (2): the players and their tools, not their
+    accounts. An administrator (3): everything, the world's restart and its plan too."""
+    if level < 3:
+        data.pop("world", None)
+        for player in data["players"]:
+            player["account"] = ""
+    if level < 2:
+        data["players"] = [dict(p, gm=0, banned=False, muted=False) for p in data["players"] if p["online"]]
+    data["journal"] = [j for j in data["journal"] if level >= 3 or ACCESS.may(level, j.get("action"))]
+    return data
+
+
 def answer_or_error(work):
     """(status, payload) of `work()`, or the database's trouble as a 503 the page can show."""
     try:
@@ -2352,9 +2366,9 @@ class SharedHandler(LanHandler):
     server_version, sys_version = "SquidBots", ""
     # address: (GM level asked, method). Level 0: everyone.
     GET = {"/api/me": (0, "me"), "/api/armory": (0, "armory"), "/api/armory/status": (0, "armory"),
-           "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (2, "gm_page"),
-           "/api/perf": (2, "perf"), "/api/vivant": (2, "vivant")}
-    POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (2, "gm_action")}
+           "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (1, "gm_page"),
+           "/api/perf": (3, "perf"), "/api/vivant": (0, "vivant")}
+    POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (1, "gm_action")}
 
     def end_headers(self):
         self.send_header("X-Frame-Options", "DENY")
@@ -2491,12 +2505,7 @@ class SharedHandler(LanHandler):
     def _gm_page(self, ctx, who, _body):
         if not GM_ENABLED:
             raise access.Refused("The GM tools are turned off on this server.")
-        data = gm_overview(ctx)
-        for player in data["players"]:
-            if who[1] < 3:
-                player["account"] = ""
-        data["journal"] = [j for j in data["journal"] if who[1] >= 3 or ACCESS.may(who[1], j.get("action"))]
-        return 200, data, {}
+        return 200, gm_for(gm_overview(ctx), who[1]), {}
 
     def _gm_action(self, ctx, who, body):
         if not GM_ENABLED:
