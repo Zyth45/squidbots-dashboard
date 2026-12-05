@@ -75,7 +75,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import access, accounts, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
+from webapp import access, accounts, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, reports, vivant
 
 
 def find_config_dir():
@@ -1133,6 +1133,7 @@ MONITOR = monitor.Monitor(REALMS, ROOT, lambda key: live_count(context(key)),
                           live=lambda key: context(key).vivant.live_figures(),
                           refresh=lambda: refresh_realms())
 GM = gm.Gm(ROOT, mysql, os.path.join(HERE, "data", "gm-actions.jsonl"))
+REPORTS = reports.Reports(ROOT, mysql)
 ACCOUNTS = accounts.Accounts(mysql, lambda: [ra.account(ROOT)[0], "LOCAL", "AHBOT%", "RNDBOT%"] + [ctx.bot_like for ctx in CONTEXTS])
 # The server's settings belong to the launcher, which builds every .conf file again at each start: the dashboard
 # only reads them, unless dashboard.json asks for its own Settings page (a server run without the launcher).
@@ -1836,6 +1837,7 @@ def gm_overview(ctx):
             state["ra"] = False
     data["consoleReady"] = bool(data["console"]) and state.get("ra") is not False
     data["consoleSince"] = state.get("at") if data["console"] and not data["consoleReady"] else None
+    data["reports"] = REPORTS.overview(ctx, spool=ctx.realm.key == "coa" and not realms.bound(SETTINGS))
     running = COUNTDOWNS.get(ctx.realm.key)
     data["world"] = {"countdown": running.state() if running else None, "delays": countdown.DELAYS,
                      "ready": bool(MONITOR.state(ctx.realm.key).get("running") and (os.name != "nt" or MONITOR.world_pid(ctx.realm))),

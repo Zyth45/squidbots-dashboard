@@ -52,6 +52,10 @@ const SERVER_WORDS = {
     gmJournal: "Journal", gmJournalEmpty: "No action yet on this realm.", gmDone: "Done", gmFailed: "Refused",
     gmConfirm: (what, who) => what + " — " + who + "?", gmBanned: "banned", gmMuted: "muted", gmSent: "Sent: ",
     gmOffTools: "The GM tools are turned off in dashboard.json (gmTools).",
+    gmReports: "Reports from the game", gmReportsHelp: "Read only: bug reports, suggestions and ticket surveys players sent.",
+    gmNoReport: "Nothing sent from the game yet.", gmRepWindow: "Bug-report window", gmRepBugs: "Bugs and suggestions", gmRepSurveys: "Ticket surveys",
+    gmRepState: { created: "sent", queued: "waiting to be sent", posting: "being sent", failed: "not sent", blocked: "refused by the service", uncertain: "to check" },
+    gmRepIssue: n => "issue #" + n, gmRepOpen: "open", gmRepClosed: "closed", gmRepAnswer: (q, a) => "question " + q + ": " + a, gmRepUnreadable: "could not be read",
     gmTickets: "Tickets", gmTicketsHelp: "Players' requests from the game's help window.", gmNoTicket: "No open ticket.",
     gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
     gmSaveNote: "Add the note", gmAnswered: "answered", gmIsNote: "note",
@@ -111,6 +115,10 @@ const SERVER_WORDS = {
     gmJournal: "Journal", gmJournalEmpty: "Aucune action sur ce royaume pour l'instant.", gmDone: "Fait", gmFailed: "Refusé",
     gmConfirm: (what, who) => what + " — " + who + " ?", gmBanned: "banni", gmMuted: "muet", gmSent: "Envoyé : ",
     gmOffTools: "Les outils MJ sont coupés dans dashboard.json (gmTools).",
+    gmReports: "Rapports du jeu", gmReportsHelp: "Lecture seule : rapports de bug, suggestions et avis sur les tickets envoyés par les joueurs.",
+    gmNoReport: "Rien n'a encore été envoyé depuis le jeu.", gmRepWindow: "Fenêtre de rapport de bug", gmRepBugs: "Bugs et suggestions", gmRepSurveys: "Avis sur les tickets",
+    gmRepState: { created: "envoyé", queued: "en attente d'envoi", posting: "en cours d'envoi", failed: "non envoyé", blocked: "refusé par le service", uncertain: "à vérifier" },
+    gmRepIssue: n => "ticket GitHub n°" + n, gmRepOpen: "ouvert", gmRepClosed: "fermé", gmRepAnswer: (q, a) => "question " + q + " : " + a, gmRepUnreadable: "illisible",
     gmTickets: "Tickets", gmTicketsHelp: "Les demandes des joueurs, envoyées par la fenêtre d'aide du jeu.", gmNoTicket: "Aucun ticket ouvert.",
     gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
     gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmIsNote: "note",
@@ -364,6 +372,24 @@ function gmTicketsHtml() {
       : '<p class="empty">' + esc(words.gmNoTicket) + "</p>") + '<p class="gm-result" id="gmTicketResult"></p></section>';
 }
 
+function gmReportsHtml() {
+  const words = SW(), rep = GMDATA.reports || {}, errors = rep.errors || {};
+  const game = rep.game || [], bugs = rep.bugs || [], surveys = rep.surveys || [];
+  const part = (name, title, items) => (items || errors[name]) ? '<h3 class="gm-what">' + esc(title) + (items ? " (" + items + ")" : "") + "</h3>" +
+    (errors[name] ? '<p class="meta bad">' + esc(words.gmRepUnreadable + " · " + errors[name]) + "</p>" : "") : "";
+  const issue = n => n == null ? "" : rep.issues ? ' <a href="' + esc(rep.issues + n) + '" target="_blank" rel="noopener noreferrer">' + esc(words.gmRepIssue(n)) + "</a>" : " " + esc(words.gmRepIssue(n));
+  const text = t => t ? '<p class="gm-said">' + esc(t) + "</p>" : "";
+  const body =
+    part("game", words.gmRepWindow, game.length) + (game.length ? "<ul>" + game.map(r => "<li><div><b>" + esc(r.title || r.key) + '</b> <span class="tag">' +
+      esc(words.gmRepState[r.state] || r.state) + "</span>" + issue(r.issue) + ' <span class="meta">' + esc(r.at ? when(r.at) : "") + "</span></div>" + text(r.text) + "</li>").join("") + "</ul>" : "") +
+    part("bugs", words.gmRepBugs, bugs.length) + (bugs.length ? "<ul>" + bugs.map(b => '<li><div><b>#' + b.id + "</b> " + (b.kind ? '<span class="tag">' + esc(b.kind) + "</span> " : "") +
+      '<span class="meta">' + esc(b.open ? words.gmRepOpen : words.gmRepClosed) + "</span></div>" + text(b.text) + (b.comment ? '<p class="gm-said gm">' + esc(b.comment) + "</p>" : "") + "</li>").join("") + "</ul>" : "") +
+    part("surveys", words.gmRepSurveys, surveys.length) + (surveys.length ? "<ul>" + surveys.map(v => "<li><div><b>" + esc(v.name || "#" + v.id) + '</b> <span class="meta">' + esc(v.at ? when(v.at) : "") + "</span></div>" +
+      (v.answers.length ? '<p class="meta">' + esc(v.answers.map(x => words.gmRepAnswer(x.question, x.answer) + (x.comment ? " (" + x.comment + ")" : "")).join(" · ")) + "</p>" : "") + text(v.comment) + "</li>").join("") + "</ul>" : "");
+  return '<section class="card gm-tickets gm-reports"><h2>' + esc(words.gmReports) + ' <span class="sub">' + esc(words.gmReportsHelp) + "</span></h2>" +
+    (body || '<p class="empty">' + esc(words.gmNoReport) + "</p>") + "</section>";
+}
+
 function gmAccountHtml() {
   const words = SW(), most = typeof ME === "object" ? (ME.level > 2 ? 3 : 1) : 4;         // webapp/access.py says the same
   const field = (id, label) => '<input id="' + id + '" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="' + esc(label) + '" aria-label="' + esc(label) + '">';
@@ -417,7 +443,7 @@ function renderGm() {
       '<div class="gm-buttons"><button class="btn" type="button" data-gm="announce">' + esc(words.gmAnnounce) + '</button>' +
       '<button class="btn" type="button" data-gm="notify">' + esc(words.gmNotify) + '</button>' +
       '<button class="btn" type="button" data-gm="saveall">' + esc(words.gmSave) + '</button><span class="meta">' + esc(words.gmMessageHelp) + "</span></div>" +
-      '<p class="gm-result" id="gmResult"></p></section>' + gmWorldHtml() + gmTicketsHtml() + gmAccountHtml() +
+      '<p class="gm-result" id="gmResult"></p></section>' + gmWorldHtml() + gmTicketsHtml() + gmReportsHtml() + gmAccountHtml() +
     '<div class="grid wide"><section class="card"><h2>' + esc(words.gmPlayers) + ' <span class="sub">' + esc(words.gmPlayersHelp) + "</span></h2>" +
       '<input class="gm-filter" id="gmFilter" type="search" placeholder="' + esc(words.gmFilter) + '" value="' + esc(GM_FILTER) + '">' +
       (rows ? '<div class="scroll"><table class="gm-table"><thead><tr><th>' + esc(words.gmName) + '</th><th class="r">' + esc(words.gmLevel) +
