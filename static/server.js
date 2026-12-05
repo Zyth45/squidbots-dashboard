@@ -425,8 +425,8 @@ function renderGm() {
         : '<p class="empty">' + esc(words.gmNone) + "</p>") + "</section>" +
     '<section class="card gm-actions">' + (pick ? gmActionsHtml(pick) : '<h2>' + esc(words.gmActions.replace(/\s+$/, "")) + '</h2><p class="empty">' + esc(words.gmPick) + "</p>") +
       '<h2 class="later">' + esc(words.gmJournal) + '</h2><ul class="gm-journal">' + (journal || '<li class="empty">' + esc(words.gmJournalEmpty) + "</li>") + "</ul></section></div>";
-  if (waiting) host.querySelectorAll("[data-gm]").forEach(button => {
-    if (button.dataset.gm !== "cancelstop") { button.disabled = true; button.title = words.gmNotReadyWhy; }
+  if (waiting || !online) host.querySelectorAll("[data-gm]").forEach(button => {   // every action goes through the console
+    if (button.dataset.gm !== "cancelstop") { button.disabled = true; button.title = waiting ? words.gmNotReadyWhy : words.gmOffline; }
   });
   const filter = document.getElementById("gmFilter");
   filter.addEventListener("input", () => {
