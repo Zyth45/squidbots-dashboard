@@ -58,7 +58,7 @@ const SERVER_WORDS = {
     gmRepIssue: n => "issue #" + n, gmRepOpen: "open", gmRepClosed: "closed", gmRepAnswer: (q, a) => "question " + q + ": " + a, gmRepUnreadable: "could not be read",
     gmTickets: "Tickets", gmTicketsHelp: "Players' requests from the game's help window.", gmNoTicket: "No open ticket.",
     gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
-    gmSaveNote: "Add the note", gmAnswered: "answered", gmIsNote: "note",
+    gmSaveNote: "Add the note", gmAnswered: "answered", gmWaiting: n => n + (n > 1 ? " tickets" : " ticket") + " not answered yet", gmIsNote: "note",
     gmWorld: "Restart or stop the world", gmWorldHelp: "Every player is warned in the game until the end. You can cancel during the countdown.",
     gmAdminConfirm: name => "Create " + name + " as an ADMINISTRATOR? It will have every right on this server, yours included.",
     gmPlan: "Planned restart", gmPlanOff: "None planned.", gmPlanNext: "next", gmPlanOn: "On", gmPlanAt: "at", gmPlanWarn: "warned", gmPlanSave: "Save",
@@ -124,7 +124,7 @@ const SERVER_WORDS = {
     gmRepIssue: n => "ticket GitHub n°" + n, gmRepOpen: "ouvert", gmRepClosed: "fermé", gmRepAnswer: (q, a) => "question " + q + " : " + a, gmRepUnreadable: "illisible",
     gmTickets: "Tickets", gmTicketsHelp: "Les demandes des joueurs, envoyées par la fenêtre d'aide du jeu.", gmNoTicket: "Aucun ticket ouvert.",
     gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
-    gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmIsNote: "note",
+    gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmWaiting: n => n + (n > 1 ? " tickets sans réponse" : " ticket sans réponse"), gmIsNote: "note",
     gmWorld: "Redémarrer ou arrêter le monde", gmWorldHelp: "Les joueurs sont prévenus en jeu jusqu'à la fin. On peut annuler pendant le compte à rebours.",
     gmAdminConfirm: name => "Créer " + name + " comme ADMINISTRATEUR ? Il aura tous les droits sur ce serveur, les tiens compris.",
     gmPlan: "Redémarrage planifié", gmPlanOff: "Aucun de planifié.", gmPlanNext: "prochain", gmPlanOn: "Actif", gmPlanAt: "à", gmPlanWarn: "prévenus", gmPlanSave: "Enregistrer",
@@ -336,8 +336,29 @@ function srpX(name, password, salt) {
 /* ------------------------------------------------------------- game master ---- */
 let GMDATA = null, GM_PICK = null, GM_FILTER = "", GM_SAID = 0;
 
+// A red count on Tickets: the tickets no game master answered yet (the user, 05/12). The GM page refreshes it;
+// on other pages it is asked every 30 s, only by those who see the Tickets link.
+function ticketBadge(data) {
+  const link = document.querySelector('.nav-link[href="#tickets"]');
+  if (!link || !data || !Array.isArray(data.tickets)) return;
+  const waiting = data.tickets.filter(t => !t.answered).length;
+  let badge = link.querySelector(".nav-badge");
+  if (!waiting) { if (badge) badge.remove(); return; }
+  if (!badge) { badge = document.createElement("b"); badge.className = "nav-badge"; link.append(badge); }
+  badge.textContent = waiting > 99 ? "99+" : String(waiting);
+  badge.title = SW().gmWaiting(waiting);
+}
+async function pollTickets() {
+  const link = document.querySelector('.nav-link[href="#tickets"]');
+  if (!link || document.hidden || PAGE === "gm" || link.closest("[hidden]")) return;
+  ticketBadge(await getJson("/api/gm").catch(() => null));
+}
+setTimeout(pollTickets, 3000);
+setInterval(pollTickets, 30000);
+
 async function loadGm() {
   GMDATA = await getJson("/api/gm").catch(error => ({ error: String(error) }));
+  ticketBadge(GMDATA);
   if (GMDATA.world && GMDATA.world.countdown) GMDATA.world.ends = Date.now() + GMDATA.world.countdown.left * 1000;
   renderGm();
 }
