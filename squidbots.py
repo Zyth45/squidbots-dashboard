@@ -1686,6 +1686,39 @@ def minds_payload(ctx, player="", offset=0):
     return out
 
 
+def minds_run(ctx, action, body, by=None):
+    """(status, payload) of the Minds page's buttons: write the settings, and two console lines (reload, forget). The
+    shared page's administrators (by: their account) are written in the GM journal, like their other actions."""
+    if action == "settings":
+        written, backup, errors = minds_write(ctx, body.get("changes"))
+        if by:
+            GM.write(ctx.realm.key, "minds", "settings: " + ", ".join(sorted(written or {}))[:300], not errors,
+                     "; ".join(str(e) for e in errors)[:300] if errors else "written", by)
+        return (400, {"errors": errors}) if errors else (200, {"written": written, "backup": os.path.basename(backup) if backup else None})
+    if action not in ("reload", "forget"):
+        return 404, {"error": "unknown action"}
+    if not GM_ENABLED:
+        return 403, {"error": "The world console is turned off in dashboard.json (gmTools, console)."}
+    try:
+        line = ".coamind reload" if action == "reload" else minds.forget_line(body.get("player"), body.get("bot"))
+    except ValueError as error:
+        return 400, {"error": str(error)}
+    # {"config": true}: the bots' default language (AiPlayerbot.BotTextLocale) changed, read by ".reload config"
+    lines = [".reload config", line] if action == "reload" and body.get("config") is True else [line]
+    answers = []
+    try:
+        for one in lines:
+            answers.append((ra.command(ROOT, MONITOR._ra_port(ctx.realm), one, timeout=8) or "").strip())
+    except ra.RaError as error:
+        if by:
+            GM.write(ctx.realm.key, "minds", " ; ".join(lines), False, str(error), by)
+        return 502, {"error": str(error)}
+    answer = " ".join(a for a in answers if a)[:500]
+    if by:
+        GM.write(ctx.realm.key, "minds", " ; ".join(lines), True, answer, by)
+    return 200, {"line": " ; ".join(lines), "answer": answer}
+
+
 def legends_store(ctx):
     """IA Legends of a realm: the module's table in its playerbots database (shipped and player's rows, by state)."""
     return legends.Legends(mysql, dict(ctx.db, playerbots=ctx.db.get("playerbots") or DB.get("playerbots") or "acore_playerbots"))
@@ -1951,36 +1984,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return context((query.get("realm") or ["coa"])[0])
 
     def _minds(self, ctx, action, body):
-        """The Minds page's buttons: test the address, write the settings, and two console lines (reload, forget)."""
+        """The Minds page's buttons: test the address (this machine only), then minds_run's."""
         if action == "test":
             self._json(minds.test(body.get("url")))
             return
-        if action == "settings":
-            written, backup, errors = minds_write(ctx, body.get("changes"))
-            self._json({"errors": errors} if errors else {"written": written, "backup": os.path.basename(backup) if backup else None},
-                       400 if errors else 200)
-            return
-        if action not in ("reload", "forget"):
-            self._json({"error": "unknown action"}, 404)
-            return
-        if not GM_ENABLED:
-            self._json({"error": "The world console is turned off in dashboard.json (gmTools, console)."}, 403)
-            return
-        try:
-            line = ".coamind reload" if action == "reload" else minds.forget_line(body.get("player"), body.get("bot"))
-        except ValueError as error:
-            self._json({"error": str(error)}, 400)
-            return
-        # {"config": true}: the bots' default language (AiPlayerbot.BotTextLocale) changed, read by ".reload config"
-        lines = [".reload config", line] if action == "reload" and body.get("config") is True else [line]
-        answers = []
-        try:
-            for one in lines:
-                answers.append((ra.command(ROOT, MONITOR._ra_port(ctx.realm), one, timeout=8) or "").strip())
-        except ra.RaError as error:
-            self._json({"error": str(error)}, 502)
-            return
-        self._json({"line": " ; ".join(lines), "answer": " ".join(a for a in answers if a)[:500]})
+        status, payload = minds_run(ctx, action, body)
+        self._json(payload, status)
 
     def _body(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -2311,12 +2320,12 @@ class LanHandler(Handler):
 
 # ---- the shared page (trial): one address for visitors and game masters, dashboard.json "access"
 SHARED_PAGES = (("armory", "navArmory", "armory"), ("market", "navMarket", "marketPage"), ("server", "navServer", "serverPage"),
-                ("gm", "navGm", "gmPage"))
+                ("gm", "navGm", "gmPage"), ("minds", "navMinds", "mindsPage"))
 # The menu's groups of the shared page, by the GM level that opens them (webapp/access.py checks every request again).
 SHARED_GROUPS = (("moderator", "groupModerator", 1, (("tickets", "tickets", "navTickets", ""), ("reports", "reports", "navReports", ""),
                                                      ("online", "online", "navOnline", ""))),
                  ("gm", "groupGm", 2, (("gm", "gm", "navGm", ""), ("accounts", "accounts", "navAccounts", ""), ("activity", "activity", "navActivity", ""))),
-                 ("admin", "groupAdmin", 3, (("control", "server", "navControl", ' data-tabs="control server"'),)))
+                 ("admin", "groupAdmin", 3, (("control", "server", "navControl", ' data-tabs="control server"'), ("minds", "minds", "navMinds", ""))))
 _SHARED = {"key": None, "files": {}}
 
 
@@ -2328,7 +2337,7 @@ def replace_once(text, old, new):
 
 def shared_files():
     """The public page, plus the armory and the auction house, and the game masters' pages: living world, server, tools."""
-    names = ("index.html",) + tuple("static/%s.js" % n for n in ("dashboard", "access", "armory", "server", "vivant")) + ("static/dashboard.css",)
+    names = ("index.html",) + tuple("static/%s.js" % n for n in ("dashboard", "access", "armory", "server", "vivant", "minds")) + ("static/dashboard.css",)
     key = tuple(os.path.getmtime(os.path.join(HERE, *name.split("/"))) for name in names)
     if key == _SHARED["key"]:
         return _SHARED["files"]
@@ -2337,11 +2346,12 @@ def shared_files():
     files["static/dashboard.js"] = replace_once(
         files["static/dashboard.js"].decode("utf-8"),
         'const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm", "tickets", "reports", "online", "accounts", "activity", "control"];',
-        'const PRIVATE_PAGES = ["settings", "minds"];').encode("utf-8")
+        'const PRIVATE_PAGES = ["settings"];').encode("utf-8")
     files["static/access.js"] = source("access.js").encode("utf-8")
     files["static/armory.js"] = source("armory.js").encode("utf-8")
     # access.js opens these pages itself, once it knows who is there.
     files["static/server.js"] = replace_once(source("server.js"), "\nshowServerPage(PAGE);", "\n").encode("utf-8")
+    files["static/minds.js"] = replace_once(source("minds.js"), "\nshowMindsPage(PAGE);", "\n").encode("utf-8")
     living = replace_once(PRIVATE_JS.sub("", source("vivant.js")), "VIVANT_API = null;", 'VIVANT_API = "/api/vivant";')
     files["static/vivant.js"] = replace_once(living, "\nshowVivantPage(PAGE);", "\n").encode("utf-8")       # server.js has its helpers
     page = files["index.html"].decode("utf-8")
@@ -2357,7 +2367,7 @@ def shared_files():
     page = re.sub(r'(<a class="nav-link" href="#pvp">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
     page = replace_once(page, '</nav>\n\n<div class="content">', groups + '</nav>\n\n<div class="content">')
     page = re.sub(r'(<script src="static/vivant\.js)', r'<script src="static/access.js"></script><script src="static/armory.js"></script>'
-                  r'<script src="static/server.js"></script>\1', page, count=1)
+                  r'<script src="static/server.js"></script><script src="static/minds.js"></script>\1', page, count=1)
     stamp = lambda m: "static/%s?v=%s" % (m.group(1), hashlib.sha1(files["static/" + m.group(1)]).hexdigest()[:10])  # noqa: E731
     files["index.html"] = re.sub(r"static/([\w.-]+\.(?:js|css))(?:\?v=\w+)?", stamp, page).encode("utf-8")
     _SHARED.update(key=key, files=files)
@@ -2378,8 +2388,10 @@ class SharedHandler(LanHandler):
     # address: (GM level asked, method). Level 0: everyone.
     GET = {"/api/me": (0, "me"), "/api/armory": (0, "armory"), "/api/armory/status": (0, "armory"),
            "/api/armory/character": (0, "armory"), "/api/market": (0, "market"), "/api/gm": (1, "gm_page"),
-           "/api/perf": (3, "perf"), "/api/vivant": (0, "vivant")}
-    POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (1, "gm_action")}
+           "/api/perf": (3, "perf"), "/api/vivant": (0, "vivant"), "/api/minds": (3, "minds_get")}
+    # Minds: the settings and the two console lines; testing an address stays on the server's own page.
+    POST = {"/api/login/start": (0, "login_start"), "/api/login": (0, "login"), "/api/logout": (0, "logout"), "/api/gm": (1, "gm_action"),
+            "/api/minds/settings": (3, "minds_action"), "/api/minds/reload": (3, "minds_action"), "/api/minds/forget": (3, "minds_action")}
 
     def end_headers(self):
         self.send_header("X-Frame-Options", "DENY")
@@ -2415,7 +2427,7 @@ class SharedHandler(LanHandler):
                 raise access.Refused("Unknown realm.", 404)
             who = None
             if access.at_home(self.client_address[0], self.headers):
-                who = ACCESS.who(self._token(), ctx.db["auth"], ctx.realm.id, use=work == "gm_action")
+                who = ACCESS.who(self._token(), ctx.db["auth"], ctx.realm.id, use=work in ("gm_action", "minds_action"))
             if level and (not who or who[1] < level):
                 raise access.Refused("Sign in with a game master account." if not who else "Your GM level does not allow this.", 403 if who else 401)
             status, payload, headers = getattr(self, "_" + work)(ctx, who, body)
@@ -2531,6 +2543,17 @@ class SharedHandler(LanHandler):
 
     def _vivant(self, ctx, _who, _body):
         return 200, public_vivant(vivant_payload(ctx)), {}
+
+    # ---- administrators
+    def _minds_get(self, ctx, _who, _body):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        offset = (query.get("offset") or ["0"])[0]
+        status, payload = answer_or_error(lambda: minds_payload(ctx, (query.get("player") or [""])[0][:40], int(offset) if offset.isdigit() else 0))
+        return status, payload, {}
+
+    def _minds_action(self, ctx, who, body):
+        status, payload = minds_run(ctx, urllib.parse.urlsplit(self.path).path.rsplit("/", 1)[1], body, who[0])
+        return status, payload, {}
 
     def _perf(self, ctx, _who, _body):
         data = dict(MONITOR.series(ctx.realm.key, "week" if "span=week" in self.path else "day"),

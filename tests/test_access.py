@@ -173,6 +173,10 @@ class AccessTest(unittest.TestCase):
         asked = {path: level for path, (level, _work) in squidbots.SharedHandler.GET.items()}
         self.assertEqual({path: asked[path] for path in ("/api/gm", "/api/perf", "/api/vivant")}, {"/api/gm": 1, "/api/perf": 3, "/api/vivant": 0})
         self.assertEqual(squidbots.SharedHandler.POST["/api/gm"][0], 1)
+        # Minds: administrators only, and testing an address (the server calls it) stays on the server's own page.
+        self.assertEqual(asked["/api/minds"], 3)
+        minds = {path: level for path, (level, _work) in squidbots.SharedHandler.POST.items() if path.startswith("/api/minds")}
+        self.assertEqual(minds, {"/api/minds/settings": 3, "/api/minds/reload": 3, "/api/minds/forget": 3})
 
     def test_what_each_level_reads_of_the_gm_page(self):
         import squidbots
@@ -195,7 +199,7 @@ class AccessTest(unittest.TestCase):
         page = squidbots.shared_files()["index.html"].decode("utf-8")
         for group, level in (("moderator", 1), ("gm", 2), ("admin", 3)):
             self.assertIn('data-group="%s" data-level="%d" hidden' % (group, level), page)
-        self.assertNotIn('href="#minds"', page)
+        self.assertRegex(page, r'data-level="3" hidden>.*href="#minds"')
         self.assertNotIn('href="#settings"', page)
 
     def test_a_moderator_answers_tickets_only(self):

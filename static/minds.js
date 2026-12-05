@@ -5,7 +5,7 @@ const MINDS_WORDS = {
   en: {
     intro: "Bots that answer the players who talk to them, with a language model you run yourself in Ollama. "
       + "Install Ollama and a model on this machine or another one of your network; this page only connects and configures.",
-    connection: "Connection", address: "Ollama address", test: "Test", testing: "Testing…",
+    connection: "Connection", address: "Ollama address", test: "Test", testing: "Testing…", testHere: "The address is tested on the server's own page.",
     model: "Model", pickModel: "Test the address to list your models", noModel: "— none: nothing is called —",
     advice: "Pick the model for your graphics card's memory (the game uses it too), then ollama pull <model> where Ollama runs:",
     tiers: [["8-12 GB", "gemma3n:e4b", "3.4 GB loaded, the default"], ["16 GB or more", "gemma3:12b", "7.5 GB loaded"],
@@ -40,7 +40,7 @@ const MINDS_WORDS = {
   fr: {
     intro: "Des bots qui répondent aux joueurs qui leur parlent, avec un modèle de langage que tu fais tourner toi-même dans Ollama. "
       + "Installe Ollama et un modèle sur cette machine ou une autre de ton réseau ; cette page ne fait que la connexion et les réglages.",
-    connection: "Connexion", address: "Adresse d’Ollama", test: "Tester", testing: "Test…",
+    connection: "Connexion", address: "Adresse d’Ollama", test: "Tester", testing: "Test…", testHere: "L’adresse se teste sur la page du serveur lui-même.",
     model: "Modèle", pickModel: "Teste l’adresse pour lister tes modèles", noModel: "— aucun : rien n’est appelé —",
     advice: "Choisis le modèle selon la mémoire de ta carte graphique (le jeu s’en sert aussi), puis ollama pull <modèle> là où tourne Ollama :",
     tiers: [["8-12 Go", "gemma3n:e4b", "3,4 Go chargé, par défaut"], ["16 Go et plus", "gemma3:12b", "7,5 Go chargé"],
@@ -198,7 +198,8 @@ function renderMinds() {
   const when = !MINDS.console ? w.noConsole : !MINDS.running ? w.stopped : w.whenApplied;
   const connection = '<section class="card"><h2>' + esc(w.connection) + '</h2><p class="meta">' + esc(w.intro) + "</p>"
     + '<div class="mind-row"><label class="mind-field"><b>' + esc(w.address) + '</b><input id="mindUrl" type="text" spellcheck="false" value="'
-    + esc(url) + '" placeholder="http://127.0.0.1:11434"></label><button class="btn" type="button" id="mindTest">' + esc(w.test) + "</button></div>"
+    + esc(url) + '" placeholder="http://127.0.0.1:11434"></label>' + (document.body.classList.contains("shared") ? '<span class="meta">' + esc(w.testHere) + "</span>"
+      : '<button class="btn" type="button" id="mindTest">' + esc(w.test) + "</button>") + "</div>"
     + testLine
     + '<label class="mind-field"><b>' + esc(w.model) + '</b><select id="mindModel"><option value="">' + esc(w.noModel) + "</option>"
     + models.map(m => '<option value="' + esc(same(m) ? model : m) + '"' + (same(m) ? " selected" : "") + ">" + esc(m) + "</option>").join("")

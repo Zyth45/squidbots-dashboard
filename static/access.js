@@ -100,6 +100,13 @@ function showShared() {
     PERF = GMDATA = null;
     for (const page in GM_PAGES) document.getElementById(GM_PAGES[page]).innerHTML = page === PAGE ? '<div class="banner">' + esc(XW().needed) + "</div>" : "";
   }
+  // Minds: administrators only (the server asks level 3 again); below, nothing of it stays in the page.
+  if (ME.level >= 3) showMindsPage(PAGE);
+  else {
+    showMindsPage("");
+    MINDS = null;
+    document.getElementById("mindsPage").innerHTML = PAGE === "minds" ? '<div class="banner">' + esc(XW().needed) + "</div>" : "";
+  }
   if (PAGE === "armory") renderArmory();
   if (PAGE === "vivant") showVivantPage(PAGE);
   if (PAGE === "market" || (ME.level && PAGE in GM_PAGES)) showServerPage(PAGE);
