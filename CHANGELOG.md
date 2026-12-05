@@ -3,6 +3,7 @@
 ## 3.4.4 (in progress)
 
 - **Players' chat from Live chat**: Live chat says when the players' chat is not recorded (it then shows the bots only). On the server PC's dashboard, "Record the players' chat" turns it on, with no Settings page needed (a launcher's server has none): only the chat lines (ChatLog.Enable and the chat loggers) are written, in the file the server starts from and in the one it runs with, after a backup, then the running worlds read them again at once. The shared page only says it.
+- **Chat.log keeps 7 days**: the dashboard cuts the lines older than 7 days once an hour, since the players' whispers are in it (`"chatKeepDays"` in dashboard.json; 0 keeps everything).
 - **Close a report**: each report from the game has a Close button (moderators and up), and Reopen once closed; the closed ones are folded under the others and no longer count as new. Only the dashboard marks them: the game's tables, the bug-report spool and its relay keep them as they are. Each close is written to the GM journal.
 
 ## 3.4.3 (for CoA Bots 3.4.3)

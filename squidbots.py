@@ -1613,6 +1613,73 @@ SURVEY_CHECK = 300
 SURVEY_STOP = threading.Event()
 
 
+# ---- Chat.log keeps the last days only (7 by default, "chatKeepDays" in dashboard.json; 0 keeps everything).
+# The game server appends to Chat.log and never trims it, and the players' whispers are in it: what is older than the
+# days kept is cut from the front of the file, in place. The server writes in append mode, so its next line still goes
+# to the end of the shortened file. A line it writes in the instant between the last read and the cut may be lost;
+# the cut runs once an hour at most and only when the oldest line is past the days kept.
+CHAT_STAMP = re.compile(rb"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
+CHAT_CHUNK = 1024 * 1024
+CHAT_KEEP_DAYS = SETTINGS.get("chatKeepDays", 7) if isinstance(SETTINGS.get("chatKeepDays", 7), int) else 7
+
+
+def _chat_when(line):
+    found = CHAT_STAMP.match(line)
+    if not found:
+        return None
+    try:
+        return datetime.datetime.strptime(found.group(1).decode("ascii"), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def chat_trim(path, days=7, now=None):
+    """Cut the lines older than `days` from the front of `path`. Returns the bytes removed (0: nothing to cut)."""
+    if not days or days <= 0 or not path or not os.path.exists(path):
+        return 0
+    cutoff = (now or datetime.datetime.now()) - datetime.timedelta(days=days)
+    with open(path, "r+b") as handle:
+        oldest = _chat_when(handle.readline())
+        if oldest is not None and oldest >= cutoff:
+            return 0                                            # the usual case: one line read
+        handle.seek(0)
+        offset = 0
+        for line in handle:                                     # the first dated line recent enough, else the end
+            when = _chat_when(line)
+            if when is not None and when >= cutoff:
+                break
+            offset += len(line)
+        start = offset
+        if start == 0:
+            return 0
+        read, write = start, 0
+        while True:
+            handle.seek(read)
+            block = handle.read(CHAT_CHUNK)
+            if not block:
+                break
+            handle.seek(write)
+            handle.write(block)
+            read += len(block)
+            write += len(block)
+        handle.truncate(write)
+        return start
+
+
+def chat_keep_loop():
+    """Once at start, then every hour: each realm's Chat.log loses what is older than CHAT_KEEP_DAYS."""
+    while True:
+        for path in sorted({ctx.chat_log for ctx in CONTEXTS if ctx.chat_log}):
+            try:
+                cut = chat_trim(path, CHAT_KEEP_DAYS)
+                if cut:
+                    print("Chat.log: %d bytes older than %d days removed (%s)" % (cut, CHAT_KEEP_DAYS, path), flush=True)
+            except OSError as error:       # locked or gone: the next hour tries again
+                print("Chat.log not trimmed:", error, flush=True)
+        if SURVEY_STOP.wait(3600):
+            return
+
+
 def survey_loop():
     while not SURVEY_STOP.wait(SURVEY_CHECK):
         for ctx in CONTEXTS:
@@ -2780,6 +2847,8 @@ if __name__ == "__main__":
         print("Realms: %s" % ", ".join("%s (%s)" % (r.name, r.key) for r in REALMS), flush=True)
     MONITOR.start()
     threading.Thread(target=survey_loop, daemon=True).start()
+    if CHAT_KEEP_DAYS > 0:
+        threading.Thread(target=chat_keep_loop, daemon=True).start()
     if GM_ENABLED:
         threading.Thread(target=schedule_loop, daemon=True).start()
     if PUBLISH_DIR:

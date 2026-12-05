@@ -1,4 +1,5 @@
 """What each page carries: View as and this machine's tools never reach the public site or the shared page."""
+import datetime
 import os
 import shutil
 import sys
@@ -215,6 +216,58 @@ class ZonesTest(unittest.TestCase):
         page = squidbots.shared_files()["index.html"].decode("utf-8")
         self.assertIn('href="#livechat"', page)
 
+
+
+NOW = datetime.datetime(2026, 12, 20, 12, 0, 0)
+
+
+def line(days_ago, text):
+    return "%s Player Somebot says: %s\r\n" % ((NOW - datetime.timedelta(days=days_ago)).strftime("%Y-%m-%d %H:%M:%S"), text)
+
+
+class ChatKeepTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.folder.name, "Chat.log")
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def write(self, text):
+        with open(self.path, "w", encoding="utf-8", newline="") as out:
+            out.write(text)
+
+    def read(self):
+        with open(self.path, encoding="utf-8", newline="") as handle:
+            return handle.read()
+
+    def test_older_lines_cut(self):
+        old = line(9, "old") + "a line with no date\r\n" + line(8, "older")
+        self.write(old + line(6, "kept") + line(0, "now"))
+        self.assertEqual(squidbots.chat_trim(self.path, 7, NOW), len(old.encode("utf-8")))
+        self.assertEqual(self.read(), line(6, "kept") + line(0, "now"))
+        with open(self.path, "a", encoding="utf-8", newline="") as out:       # the server's next line
+            out.write(line(0, "after"))
+        self.assertTrue(self.read().endswith(line(0, "after")))
+
+    def test_recent_file_untouched(self):
+        text = line(3, "a") + line(1, "b")
+        self.write(text)
+        self.assertEqual(squidbots.chat_trim(self.path, 7, NOW), 0)
+        self.assertEqual(self.read(), text)
+
+    def test_all_old_or_off(self):
+        self.write(line(30, "a") + line(20, "b"))
+        self.assertEqual(squidbots.chat_trim(self.path, 0, NOW), 0)                # 0 keeps everything
+        self.assertGreater(squidbots.chat_trim(self.path, 7, NOW), 0)
+        self.assertEqual(self.read(), "")
+        self.assertEqual(squidbots.chat_trim(os.path.join(self.folder.name, "none.log"), 7, NOW), 0)
+
+    def test_large_file_in_chunks(self):
+        kept = "".join(line(1, "x" * 200) for _ in range(12000))             # past one chunk
+        self.write("".join(line(10, "y" * 200) for _ in range(3000)) + kept)
+        squidbots.chat_trim(self.path, 7, NOW)
+        self.assertEqual(self.read(), kept)
 
 if __name__ == "__main__":
     unittest.main()
