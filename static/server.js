@@ -60,6 +60,8 @@ const SERVER_WORDS = {
     gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
     gmSaveNote: "Add the note", gmAnswered: "answered", gmIsNote: "note",
     gmWorld: "Restart or stop the world", gmWorldHelp: "Every player is warned in the game until the end. You can cancel during the countdown.",
+    gmPlan: "Planned restart", gmPlanOff: "None planned.", gmPlanNext: "next", gmPlanOn: "On", gmPlanAt: "at", gmPlanWarn: "warned", gmPlanSave: "Save",
+    gmDays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], gmPlanEvery: (days, at, warn) => days + " at " + at + ", players warned " + warn + " before",
     gmRestart: "Restart", gmStop: "Stop", gmCancelStop: "Cancel", gmIn: "In", gmDelay: m => (m ? m + " min" : "10 seconds"),
     gmWorldNo: "Available while this realm runs.", gmStarts: { dashboard: "After a restart, this dashboard starts the world again.",
       other: "After a restart, the launcher or the server's own service starts the world again, not this dashboard.",
@@ -123,6 +125,8 @@ const SERVER_WORDS = {
     gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
     gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmIsNote: "note",
     gmWorld: "Redémarrer ou arrêter le monde", gmWorldHelp: "Les joueurs sont prévenus en jeu jusqu'à la fin. On peut annuler pendant le compte à rebours.",
+    gmPlan: "Redémarrage planifié", gmPlanOff: "Aucun de planifié.", gmPlanNext: "prochain", gmPlanOn: "Actif", gmPlanAt: "à", gmPlanWarn: "prévenus", gmPlanSave: "Enregistrer",
+    gmDays: ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"], gmPlanEvery: (days, at, warn) => days + " à " + at + ", joueurs prévenus " + warn + " avant",
     gmRestart: "Redémarrer", gmStop: "Arrêter", gmCancelStop: "Annuler", gmIn: "Dans", gmDelay: m => (m ? m + " min" : "10 secondes"),
     gmWorldNo: "Disponible quand ce royaume tourne.", gmStarts: { dashboard: "Après un redémarrage, ce dashboard relance le monde.",
       other: "Après un redémarrage, c'est le launcher ou le service du serveur qui relance le monde, pas ce dashboard.",
@@ -357,7 +361,21 @@ function gmWorldHtml() {
     : '<p class="meta">' + esc(words.gmWorldHelp + " " + words.gmStarts[world.starts]) + '</p><div class="gm-row"><label class="gm-what" for="gmDelay">' + esc(words.gmIn) + '</label><select id="gmDelay">' +
       world.delays.map(m => '<option value="' + m + '"' + (m === 5 ? " selected" : "") + ">" + esc(words.gmDelay(m)) + "</option>").join("") +
       '</select><button class="btn" type="button" data-gm="restart">' + esc(words.gmRestart) + '</button><button class="btn" type="button" data-gm="stop">' + esc(words.gmStop) + "</button></div>";
-  return '<section class="card gm-world"><h2>' + esc(words.gmWorld) + "</h2>" + body + '<p class="gm-result" id="gmWorldResult"></p></section>';
+  return '<section class="card gm-world"><h2>' + esc(words.gmWorld) + "</h2>" + body + '<p class="gm-result" id="gmWorldResult"></p>' + gmPlanHtml() + "</section>";
+}
+
+function gmPlanHtml() {
+  const words = SW(), world = GMDATA.world || {}, plan = world.schedule;
+  const days = list => list.length === 7 ? "" : list.map(d => words.gmDays[d]).join(" ");
+  const said = plan && plan.on ? words.gmPlanEvery(days(plan.days) || "", plan.time, words.gmDelay(plan.warn)).trim() + (plan.next ? " · " + words.gmPlanNext + " " + when(plan.next) : "") : words.gmPlanOff;
+  const head = '<h3 class="gm-what">' + esc(words.gmPlan) + '</h3><p class="meta" id="gmPlanSaid">' + esc(said) + "</p>";
+  if (typeof ME === "object" && !ME.may.includes("schedule")) return head;
+  const p = plan || { on: false, time: "05:00", days: [0, 1, 2, 3, 4, 5, 6], warn: 10 };
+  return head + '<div class="gm-plan"><label><input type="checkbox" id="gmPlanOn"' + (p.on ? " checked" : "") + "> " + esc(words.gmPlanOn) + "</label> " +
+    words.gmDays.map((d, i) => '<label><input type="checkbox" data-plan-day="' + i + '"' + (p.days.includes(i) ? " checked" : "") + "> " + esc(d) + "</label>").join(" ") +
+    ' <label>' + esc(words.gmPlanAt) + ' <input type="time" id="gmPlanTime" value="' + esc(p.time) + '"></label> <label>' + esc(words.gmPlanWarn) + ' <select id="gmPlanWarn">' +
+    world.delays.map(m => '<option value="' + m + '"' + (m === p.warn ? " selected" : "") + ">" + esc(words.gmDelay(m)) + "</option>").join("") + "</select></label> " +
+    '<button class="btn small" type="button" data-gm="schedule">' + esc(words.gmPlanSave) + "</button></div>";
 }
 
 function gmTicketsHtml() {
@@ -452,7 +470,7 @@ function renderGm() {
     '<section class="card gm-actions">' + (pick ? gmActionsHtml(pick) : '<h2>' + esc(words.gmActions.replace(/\s+$/, "")) + '</h2><p class="empty">' + esc(words.gmPick) + "</p>") +
       '<h2 class="later">' + esc(words.gmJournal) + '</h2><ul class="gm-journal">' + (journal || '<li class="empty">' + esc(words.gmJournalEmpty) + "</li>") + "</ul></section></div>";
   if (waiting || !online) host.querySelectorAll("[data-gm]").forEach(button => {   // every action goes through the console
-    if (button.dataset.gm !== "cancelstop") { button.disabled = true; button.title = waiting ? words.gmNotReadyWhy : words.gmOffline; }
+    if (!["cancelstop", "schedule"].includes(button.dataset.gm)) { button.disabled = true; button.title = waiting ? words.gmNotReadyWhy : words.gmOffline; }
   });
   const filter = document.getElementById("gmFilter");
   filter.addEventListener("input", () => {
@@ -514,7 +532,7 @@ document.addEventListener("click", async event => {
   if (action === "items") { body.item = value("gmItemValue"); body.count = value("gmItemCount"); }
   if (action === "ban") { body.duration = value("gmBanDuration"); body.reason = value("gmBanReason"); }
   if (action === "gmlevel") body.level = value("gmLevelGm");
-  const ticket = button.closest("[data-ticket]"), world = ["restart", "stop", "cancelstop"].includes(action);
+  const ticket = button.closest("[data-ticket]"), world = ["restart", "stop", "cancelstop", "schedule"].includes(action);
   if (action === "newaccount") {
     const made = gmNewAccount(value("gmNewName"), value("gmNewPassword")), said = document.getElementById("gmAccountResult");
     if (!made) { said.className = "gm-result bad"; said.textContent = words.gmNewBad; return; }
@@ -526,7 +544,11 @@ document.addEventListener("click", async event => {
     body.text = ticket.querySelector('[data-field="' + (action === "ticketnote" ? "note" : "answer") + '"]').value;
     about = "#" + body.ticket;
   }
-  if (world) { body.minutes = Number(value("gmDelay") || 0); body.lang = lang; about = words.gmDelay(body.minutes); }
+  if (world && action !== "schedule") { body.minutes = Number(value("gmDelay") || 0); body.lang = lang; about = words.gmDelay(body.minutes); }
+  if (action === "schedule") {
+    Object.assign(body, { on: document.getElementById("gmPlanOn").checked, time: value("gmPlanTime"), warn: Number(value("gmPlanWarn")),
+      days: [...document.querySelectorAll("[data-plan-day]")].filter(box => box.checked).map(box => Number(box.dataset.planDay)), guid: undefined, account: undefined });
+  }
   if (GM_CONFIRM.includes(action) && !(await gmAsk(words.gmConfirm(button.textContent, about)))) return;
   const out = document.getElementById(action === "newaccount" ? "gmAccountResult" : world ? "gmWorldResult" : ticket ? "gmTicketResult" : ["announce", "notify", "saveall"].includes(action) ? "gmResult" : "gmPickResult");
   out.className = "gm-result";

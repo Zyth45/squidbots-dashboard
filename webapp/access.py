@@ -31,7 +31,7 @@ LEVEL_FOR = 10              # the account's level is read again this often: a de
 KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revive": "moderate", "unstuck": "moderate",
          "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
          "money": "gifts", "items": "gifts", "ticketanswer": "moderate", "ticketnote": "moderate", "ticketclose": "moderate",
-         "restart": "world", "stop": "world", "cancelstop": "world", "newaccount": "accounts"}
+         "restart": "world", "stop": "world", "cancelstop": "world", "schedule": "world", "newaccount": "accounts"}
 LEVELS = {"moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2}
 CREATES = {2: 0, 3: 2}                  # the highest level of a new account, by the GM's own; administrators: on the server's PC only
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")

@@ -716,6 +716,8 @@ h2 .state-badge { margin-left: 8px; vertical-align: 3px; }
   font: 13px var(--body); color: var(--text-primary); background: #03090d; border: 1px solid var(--border); border-radius: 3px; padding: 6px 9px; }
 .gm-console textarea { width: 100%; resize: vertical; }
 .gm-filter { width: 100%; margin-bottom: 10px; }
+.gm-plan { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+.gm-plan input[type="time"], .gm-plan select { padding: 4px 6px; }
 .gm-buttons, .gm-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .gm-row input[type="number"] { width: 92px; }
 .gm-row input[type="text"] { flex: 1 1 120px; min-width: 0; }

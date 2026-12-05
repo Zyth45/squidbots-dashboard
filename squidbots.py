@@ -75,7 +75,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import access, accounts, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, reports, vivant
+from webapp import access, accounts, altrp, countdown, gm, legends, market, minds, monitor, procinfo, ra, realms, reports, schedule, vivant
 
 
 def find_config_dir():
@@ -1134,6 +1134,7 @@ MONITOR = monitor.Monitor(REALMS, ROOT, lambda key: live_count(context(key)),
                           refresh=lambda: refresh_realms())
 GM = gm.Gm(ROOT, mysql, os.path.join(HERE, "data", "gm-actions.jsonl"))
 REPORTS = reports.Reports(ROOT, mysql)
+SCHEDULE = schedule.Schedule(os.path.join(HERE, "data", "schedule.json"))
 ACCOUNTS = accounts.Accounts(mysql, lambda: [ra.account(ROOT)[0], "LOCAL", "AHBOT%", "RNDBOT%"] + [ctx.bot_like for ctx in CONTEXTS])
 # The server's settings belong to the launcher, which builds every .conf file again at each start: the dashboard
 # only reads them, unless dashboard.json asks for its own Settings page (a server run without the launcher).
@@ -1807,7 +1808,40 @@ def account_action(ctx, body, by=None):
     return {"ok": ok, "command": what, "answer": answer}
 
 
+def schedule_action(ctx, body, by=None):
+    try:
+        plan, ok = SCHEDULE.set(ctx.realm.key, body), True
+        answer = ("Planned restart: %s at %s, players warned %s before." % (
+            ",".join("Mon Tue Wed Thu Fri Sat Sun".split()[d] for d in plan["days"]), plan["time"],
+            "10 s" if not plan["warn"] else "%d min" % plan["warn"])) if plan["on"] else "Planned restarts turned off."
+    except ValueError as error:
+        ok, answer = False, str(error)
+    GM.write(ctx.realm.key, "schedule", "planned restart", ok, answer, by)
+    return {"ok": ok, "command": "schedule", "answer": answer}
+
+
+def schedule_loop():
+    """Every 20 s, each realm's planned restart: its countdown begins at the hour minus the warning."""
+    while not SURVEY_STOP.wait(20):
+        for ctx in CONTEXTS:
+            try:
+                due = SCHEDULE.due(ctx.realm.key)
+                if not due:
+                    continue
+                key = ctx.realm.key
+                if COUNTDOWNS.get(key) and COUNTDOWNS[key].state():
+                    GM.write(key, "schedule", "planned restart", False, "Skipped: a countdown was already running.", "schedule")
+                elif not MONITOR.state(key).get("running"):
+                    GM.write(key, "schedule", "planned restart", False, "Skipped: the world was not running.", "schedule")
+                else:
+                    world_action(ctx, {"action": "restart", "minutes": due["warn"], "lang": SETTINGS.get("restartLang", "en")}, "schedule")
+            except Exception as error:  # noqa: BLE001  one realm's trouble never stops the others
+                print("Planned restart of %s failed:" % ctx.realm.key, error, flush=True)
+
+
 def gm_run(ctx, body, by=None):
+    if body.get("action") == "schedule":
+        return schedule_action(ctx, body, by)
     if body.get("action") == "newaccount":
         result = account_action(ctx, body, by)
     elif body.get("action") in ("restart", "stop", "cancelstop"):
@@ -1839,7 +1873,7 @@ def gm_overview(ctx):
     data["consoleSince"] = state.get("at") if data["console"] and not data["consoleReady"] else None
     data["reports"] = REPORTS.overview(ctx, spool=ctx.realm.key == "coa" and not realms.bound(SETTINGS))
     running = COUNTDOWNS.get(ctx.realm.key)
-    data["world"] = {"countdown": running.state() if running else None, "delays": countdown.DELAYS,
+    data["world"] = {"countdown": running.state() if running else None, "delays": countdown.DELAYS, "schedule": SCHEDULE.get(ctx.realm.key),
                      "ready": bool(MONITOR.state(ctx.realm.key).get("running") and (os.name != "nt" or MONITOR.world_pid(ctx.realm))),
                      # who starts the world again: this dashboard, the launcher or a service, or nobody ("restartWorld": "nobody")
                      "starts": "dashboard" if start_command(ctx) else "nobody" if SETTINGS.get("restartWorld") == "nobody" else "other"}
@@ -2513,6 +2547,8 @@ if __name__ == "__main__":
         print("Realms: %s" % ", ".join("%s (%s)" % (r.name, r.key) for r in REALMS), flush=True)
     MONITOR.start()
     threading.Thread(target=survey_loop, daemon=True).start()
+    if GM_ENABLED:
+        threading.Thread(target=schedule_loop, daemon=True).start()
     if PUBLISH_DIR:
         threading.Thread(target=publish_loop, daemon=True).start()
         threading.Thread(target=live_publish_loop, daemon=True).start()
