@@ -679,7 +679,9 @@ function zone(id, page) {
 
 function showZones() {
   const chat = zone("liveChatZone", "gm"), logs = zone("logsZone", "vivant");
-  const chatOn = typeof VIEW === "string" && VIEW === "livechat", logsOn = typeof VIEW === "string" && VIEW === "control";
+  // On the shared page (access.js's ME), only for the levels that may read them: a visitor sees the sign-in banner alone.
+  const level = typeof ME === "object" && ME ? ME.level || 0 : 3;
+  const chatOn = typeof VIEW === "string" && VIEW === "livechat" && level >= 1, logsOn = typeof VIEW === "string" && VIEW === "control" && level >= 3;
   clearInterval(LIVECHAT.timer);
   clearInterval(LOGS.timer);
   if (chat) { chat.hidden = !chatOn; if (chatOn) { drawLiveChat(); loadLiveChat(); LIVECHAT.timer = setInterval(() => { if (!document.hidden) loadLiveChat(); }, 5000); } }
