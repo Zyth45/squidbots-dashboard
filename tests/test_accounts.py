@@ -71,7 +71,7 @@ class AccountsTest(unittest.TestCase):
 
     def test_who_may(self):
         gate = access.Access(self.query, lambda: ())
-        for level, asked, allowed in ((2, 0, True), (2, 1, False), (2, 2, False), (2, 3, False), (3, 0, True), (3, 2, True), (3, 3, False), (3, None, False)):
+        for level, asked, allowed in ((2, 0, True), (2, 1, False), (2, 2, False), (2, 3, False), (3, 0, True), (3, 2, True), (3, 3, True), (3, 4, False), (3, None, False), (3, True, False)):
             body = {"action": "newaccount", "level": asked}
             if allowed:
                 gate.check(("CHEF", level, 2), {}, 1, body)

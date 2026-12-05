@@ -84,4 +84,6 @@ class Accounts:
                                     "SELECT gmlevel FROM %s.account_access WHERE id = %d AND gmlevel = %d" % (auth, account, level))
             if not got:
                 return False, what, "The account exists, as a player: the server refused its level. " + answer[:200]
+        if level == 3:
+            return True, what, "ADMINISTRATOR account %s created: it has every right on this server." % name
         return True, what, "Account %s created: %s." % (name, LEVELS[level])

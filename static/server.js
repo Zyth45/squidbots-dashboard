@@ -60,6 +60,7 @@ const SERVER_WORDS = {
     gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
     gmSaveNote: "Add the note", gmAnswered: "answered", gmIsNote: "note",
     gmWorld: "Restart or stop the world", gmWorldHelp: "Every player is warned in the game until the end. You can cancel during the countdown.",
+    gmAdminConfirm: name => "Create " + name + " as an ADMINISTRATOR? It will have every right on this server, yours included.",
     gmPlan: "Planned restart", gmPlanOff: "None planned.", gmPlanNext: "next", gmPlanOn: "On", gmPlanAt: "at", gmPlanWarn: "warned", gmPlanSave: "Save",
     gmDays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], gmPlanEvery: (days, at, warn) => days + " at " + at + ", players warned " + warn + " before",
     gmRestart: "Restart", gmStop: "Stop", gmCancelStop: "Cancel", gmIn: "In", gmDelay: m => (m ? m + " min" : "10 seconds"),
@@ -125,6 +126,7 @@ const SERVER_WORDS = {
     gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
     gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmIsNote: "note",
     gmWorld: "Redémarrer ou arrêter le monde", gmWorldHelp: "Les joueurs sont prévenus en jeu jusqu'à la fin. On peut annuler pendant le compte à rebours.",
+    gmAdminConfirm: name => "Créer " + name + " comme ADMINISTRATEUR ? Il aura tous les droits sur ce serveur, les tiens compris.",
     gmPlan: "Redémarrage planifié", gmPlanOff: "Aucun de planifié.", gmPlanNext: "prochain", gmPlanOn: "Actif", gmPlanAt: "à", gmPlanWarn: "prévenus", gmPlanSave: "Enregistrer",
     gmDays: ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"], gmPlanEvery: (days, at, warn) => days + " à " + at + ", joueurs prévenus " + warn + " avant",
     gmRestart: "Redémarrer", gmStop: "Arrêter", gmCancelStop: "Annuler", gmIn: "Dans", gmDelay: m => (m ? m + " min" : "10 secondes"),
@@ -409,7 +411,7 @@ function gmReportsHtml() {
 }
 
 function gmAccountHtml() {
-  const words = SW(), most = typeof ME === "object" ? (ME.level > 2 ? 3 : 1) : 4;         // webapp/access.py says the same
+  const words = SW(), most = typeof ME === "object" ? (ME.level > 2 ? 4 : 1) : 4;         // webapp/access.py says the same
   const field = (id, label) => '<input id="' + id + '" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="' + esc(label) + '" aria-label="' + esc(label) + '">';
   return '<section class="card gm-account"><h2>' + esc(words.gmNewAccount) + ' <span class="sub">' + esc(words.gmNewHelp) + '</span></h2><div class="gm-row">' +
     field("gmNewName", words.gmNewName) + field("gmNewPassword", words.gmNewPassword) + '<select id="gmNewLevel" aria-label="' + esc(words.gmGmLevel) + '">' +
@@ -537,6 +539,7 @@ document.addEventListener("click", async event => {
     const made = gmNewAccount(value("gmNewName"), value("gmNewPassword")), said = document.getElementById("gmAccountResult");
     if (!made) { said.className = "gm-result bad"; said.textContent = words.gmNewBad; return; }
     Object.assign(body, made, { level: Number(value("gmNewLevel")), guid: undefined, account: undefined });
+    if (body.level === 3 && !(await gmAsk(words.gmAdminConfirm(made.name)))) return;
   }
   let about = pick.name || "";
   if (ticket) {

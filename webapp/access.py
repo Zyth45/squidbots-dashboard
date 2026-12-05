@@ -33,7 +33,7 @@ KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revi
          "money": "gifts", "items": "gifts", "ticketanswer": "moderate", "ticketnote": "moderate", "ticketclose": "moderate",
          "restart": "world", "stop": "world", "cancelstop": "world", "schedule": "world", "newaccount": "accounts"}
 LEVELS = {"moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2}
-CREATES = {2: 0, 3: 2}                  # the highest level of a new account, by the GM's own; administrators: on the server's PC only
+CREATES = {2: 0, 3: 3}                  # the highest level of a new account, by the GM's own (an administrator may make one: a server without a desktop has no other way)
 ON_A_PLAYER = ("kick", "revive", "unstuck", "mute", "unmute", "level", "money", "items")
 ON_AN_ACCOUNT = ("ban", "unban")
 HARMLESS = ("revive", "unstuck")        # a GM may use these on the characters of an account of their own level too
@@ -222,7 +222,7 @@ class Access:
             raise Refused("Your GM level does not allow this.")
         if action == "newaccount":
             asked = body.get("level")
-            if not isinstance(asked, int) or asked > CREATES.get(level, 0):
+            if not isinstance(asked, int) or isinstance(asked, bool) or not 0 <= asked <= CREATES.get(level, 0):
                 raise Refused("Your GM level does not allow creating an account of this level.")
         if action in ON_A_PLAYER:
             guid = str(body.get("guid") or "")
