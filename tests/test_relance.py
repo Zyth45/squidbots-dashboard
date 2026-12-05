@@ -20,7 +20,8 @@ class RelanceTest(unittest.TestCase):
                     self.assertTrue(ok)
             finally:
                 squidbots.ROOT = old_root
-            text = open(log, encoding="utf-8").read()
+            with open(log, encoding="utf-8") as handle:
+                text = handle.read()
         self.assertIn("first", text)
         self.assertIn("second", text)
         self.assertEqual(text.count("start-world, attempt 1"), 2)

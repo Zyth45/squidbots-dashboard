@@ -1016,3 +1016,7 @@ body.shared { --ahbot: none; }
 .gm-count { margin: 4px 0 0; font-size: 16px; }
 .gm-count b { color: var(--gold-bright); font-size: 22px; }
 .gm-said.gm { padding-left: 12px; border-left: 2px solid var(--accent); }
+
+/* View as (this machine's page): the select beside the language button, and a gold edge while it previews another menu. */
+select.view-as { width: auto; padding: 4px 8px; font-size: 12px; }
+body.viewing-as nav.side { box-shadow: inset -3px 0 0 var(--gold-bright); }
