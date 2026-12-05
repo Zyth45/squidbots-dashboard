@@ -1281,7 +1281,7 @@ MONITOR = monitor.Monitor(REALMS, ROOT, lambda key: live_count(context(key)),
                           live=lambda key: context(key).vivant.live_figures(),
                           refresh=lambda: refresh_realms())
 GM = gm.Gm(ROOT, mysql, os.path.join(HERE, "data", "gm-actions.jsonl"))
-REPORTS = reports.Reports(ROOT, mysql)
+REPORTS = reports.Reports(ROOT, mysql, closed=os.path.join(HERE, "data", "reports-closed.json"))
 SCHEDULE = schedule.Schedule(os.path.join(HERE, "data", "schedule.json"))
 ACCOUNTS = accounts.Accounts(mysql, lambda: [ra.account(ROOT)[0], "LOCAL", "AHBOT%", "RNDBOT%"] + [ctx.bot_like for ctx in CONTEXTS])
 # The server's settings belong to the launcher, which builds every .conf file again at each start: the dashboard
@@ -2025,9 +2025,23 @@ def schedule_loop():
                 print("Planned restart of %s failed:" % ctx.realm.key, error, flush=True)
 
 
+def report_action(ctx, body, by=None):
+    """Close a report from the game, or open it again: a mark of the dashboard's own, written to the GM journal too."""
+    action, kind = body.get("action"), str(body.get("kind") or "")
+    try:
+        ident = REPORTS.mark(ctx.realm.key, kind, body.get("id"), by or "", close=action == "reportclose")
+    except ValueError as error:
+        return {"ok": False, "command": action, "answer": str(error)}
+    answer = "closed" if action == "reportclose" else "open again"
+    GM.write(ctx.realm.key, action, "report %s %s" % (kind, ident), True, answer, by)
+    return {"ok": True, "command": "report %s %s" % (kind, ident), "answer": answer}
+
+
 def gm_run(ctx, body, by=None):
     if body.get("action") == "schedule":
         return schedule_action(ctx, body, by)
+    if body.get("action") in ("reportclose", "reportopen"):
+        return report_action(ctx, body, by)
     if body.get("action") == "newaccount":
         result = account_action(ctx, body, by)
     elif body.get("action") in ("restart", "stop", "cancelstop"):

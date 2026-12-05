@@ -30,7 +30,7 @@ LEVEL_FOR = 10              # the account's level is read again this often: a de
 # house bot and whatever comes later stay on the server's own PC.
 KINDS = {"announce": "moderate", "notify": "moderate", "kick": "moderate", "revive": "moderate", "unstuck": "moderate",
          "mute": "moderate", "unmute": "moderate", "saveall": "power", "ban": "power", "unban": "power", "level": "gifts",
-         "money": "gifts", "items": "gifts", "ticketanswer": "tickets", "ticketnote": "tickets", "ticketclose": "tickets",
+         "money": "gifts", "items": "gifts", "ticketanswer": "tickets", "ticketnote": "tickets", "ticketclose": "tickets", "reportclose": "tickets", "reportopen": "tickets",
          "restart": "world", "stop": "world", "cancelstop": "world", "schedule": "world", "newaccount": "accounts"}
 LEVELS = {"tickets": 1, "moderate": 2, "power": 3, "gifts": 3, "world": 3, "accounts": 2, "whispers": 1}   # whispers in the live chat: the staff, to act on abuse (the user, 05/12)
 LOWEST = 1                  # a moderator (1) signs in: the tickets and the reports from the game are theirs

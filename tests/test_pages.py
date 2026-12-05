@@ -205,6 +205,9 @@ class ZonesTest(unittest.TestCase):
                 self.assertNotIn("StoreStatistics", text)
             self.assertEqual(botconfig.enable_logs(modules, os.path.join(root, "backups"), botconfig.PLAYERS_CHAT)[0], [])
         self.assertNotIn("/api/chatlog", squidbots.SharedHandler.POST)          # never from the shared page
+        self.assertEqual(access.levels({})["tickets"], 1)
+        for action in ("reportclose", "reportopen"):
+            self.assertEqual(access.KINDS[action], "tickets")                    # a moderator closes a report
 
     def test_shared_routes(self):
         self.assertEqual(squidbots.SharedHandler.GET["/api/chat"], (1, "chat"))

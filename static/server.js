@@ -52,10 +52,11 @@ const SERVER_WORDS = {
     gmJournal: "Journal", gmJournalEmpty: "No action yet on this realm.", gmDone: "Done", gmFailed: "Refused",
     gmConfirm: (what, who) => what + " — " + who + "?", gmBanned: "banned", gmMuted: "muted", gmSent: "Sent: ",
     gmOffTools: "The GM tools are turned off in dashboard.json (gmTools).",
-    gmReports: "Reports from the game", gmReportsHelp: "Read only: bug reports, suggestions and ticket surveys players sent.",
+    gmReports: "Reports from the game", gmReportsHelp: "Bug reports, suggestions and ticket surveys players sent. Close one once it is dealt with: only this dashboard marks it, the game and its relay keep it.",
     gmNoReport: "Nothing sent from the game yet.", gmRepWindow: "Bug-report window", gmRepBugs: "Bugs and suggestions", gmRepSurveys: "Ticket surveys",
     gmRepState: { created: "sent", queued: "waiting to be sent", posting: "being sent", failed: "not sent", blocked: "refused by the service", uncertain: "to check" },
-    gmRepIssue: n => "issue #" + n, gmRepOpen: "open", gmRepClosed: "closed", gmRepAnswer: (q, a) => "question " + q + ": " + a, gmRepUnreadable: "could not be read",
+    gmRepIssue: n => "issue #" + n, gmRepOpen: "open", gmRepClosed: "closed", gmRepClose: "Close", gmRepReopen: "Reopen",
+    gmRepClosedBy: (by, at) => "closed" + (by ? " by " + by : "") + (at ? ", " + at : ""), gmRepClosedList: n => n + " closed", gmRepAnswer: (q, a) => "question " + q + ": " + a, gmRepUnreadable: "could not be read",
     gmTickets: "Tickets", gmTicketsHelp: "Players' requests from the game's help window.", gmNoTicket: "No open ticket.",
     gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
     gmSaveNote: "Add the note", gmAnswered: "answered", gmWaiting: n => n + (n > 1 ? " tickets" : " ticket") + " not answered yet", gmNewReports: n => n + (n > 1 ? " new reports" : " new report") + " since you last looked", gmIsNote: "note",
@@ -118,10 +119,11 @@ const SERVER_WORDS = {
     gmJournal: "Journal", gmJournalEmpty: "Aucune action sur ce royaume pour l'instant.", gmDone: "Fait", gmFailed: "Refusé",
     gmConfirm: (what, who) => what + " — " + who + " ?", gmBanned: "banni", gmMuted: "muet", gmSent: "Envoyé : ",
     gmOffTools: "Les outils MJ sont coupés dans dashboard.json (gmTools).",
-    gmReports: "Rapports du jeu", gmReportsHelp: "Lecture seule : rapports de bug, suggestions et avis sur les tickets envoyés par les joueurs.",
+    gmReports: "Rapports du jeu", gmReportsHelp: "Rapports de bug, suggestions et avis sur les tickets envoyés par les joueurs. Clos-en un une fois traité : seul ce dashboard le marque, le jeu et son relais le gardent.",
     gmNoReport: "Rien n'a encore été envoyé depuis le jeu.", gmRepWindow: "Fenêtre de rapport de bug", gmRepBugs: "Bugs et suggestions", gmRepSurveys: "Avis sur les tickets",
     gmRepState: { created: "envoyé", queued: "en attente d'envoi", posting: "en cours d'envoi", failed: "non envoyé", blocked: "refusé par le service", uncertain: "à vérifier" },
-    gmRepIssue: n => "ticket GitHub n°" + n, gmRepOpen: "ouvert", gmRepClosed: "fermé", gmRepAnswer: (q, a) => "question " + q + " : " + a, gmRepUnreadable: "illisible",
+    gmRepIssue: n => "ticket GitHub n°" + n, gmRepOpen: "ouvert", gmRepClosed: "fermé", gmRepClose: "Clore", gmRepReopen: "Rouvrir",
+    gmRepClosedBy: (by, at) => "clos" + (by ? " par " + by : "") + (at ? ", " + at : ""), gmRepClosedList: n => n + (n > 1 ? " clos" : " clos"), gmRepAnswer: (q, a) => "question " + q + " : " + a, gmRepUnreadable: "illisible",
     gmTickets: "Tickets", gmTicketsHelp: "Les demandes des joueurs, envoyées par la fenêtre d'aide du jeu.", gmNoTicket: "Aucun ticket ouvert.",
     gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
     gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmWaiting: n => n + (n > 1 ? " tickets sans réponse" : " ticket sans réponse"), gmNewReports: n => n + (n > 1 ? " nouveaux rapports" : " nouveau rapport") + " depuis ta dernière visite", gmIsNote: "note",
@@ -367,8 +369,8 @@ function ticketBadge(data) {
     try { localStorage.setItem(reportsSeenKey(data), JSON.stringify(seen)); } catch (error) { /* private window */ }
   }
   seen = seen || { at: 0, bug: 0 };
-  const fresh = (rep.game || []).concat(rep.surveys || []).filter(r => (r.at || 0) > seen.at).length +
-    (rep.bugs || []).filter(b => (b.id || 0) > seen.bug).length;
+  const fresh = (rep.game || []).concat(rep.surveys || []).filter(r => !r.closed && (r.at || 0) > seen.at).length +
+    (rep.bugs || []).filter(b => !b.closed && (b.id || 0) > seen.bug).length;
   navBadge("#reports", fresh, SW().gmNewReports(fresh));
 }
 async function pollTickets() {
@@ -470,15 +472,25 @@ function gmReportsHtml() {
     (errors[name] ? '<p class="meta bad">' + esc(words.gmRepUnreadable + " · " + errors[name]) + "</p>" : "") : "";
   const issue = n => n == null ? "" : rep.issues ? ' <a href="' + esc(rep.issues + n) + '" target="_blank" rel="noopener noreferrer">' + esc(words.gmRepIssue(n)) + "</a>" : " " + esc(words.gmRepIssue(n));
   const text = t => t ? '<p class="gm-said">' + esc(t) + "</p>" : "";
+  // Each report: a Close button, or, once closed, who closed it and Reopen. The closed ones are folded under the open ones.
+  const item = (kind, id, head, rest, closed) => '<li data-report="' + esc(kind + ":" + id) + '"><div>' + head +
+    (closed ? ' <span class="meta">' + esc(words.gmRepClosedBy(closed.by, closed.at ? when(closed.at) : "")) + '</span> <button class="btn small" type="button" data-gm="reportopen">' + esc(words.gmRepReopen) + "</button>"
+      : ' <button class="btn small" type="button" data-gm="reportclose">' + esc(words.gmRepClose) + "</button>") + "</div>" + rest + "</li>";
+  const list = rows => {
+    const open = rows.filter(r => !r.row.closed), shut = rows.filter(r => r.row.closed);
+    return (open.length ? "<ul>" + open.map(r => r.html).join("") + "</ul>" : "") +
+      (shut.length ? '<details class="gm-closed"><summary>' + esc(words.gmRepClosedList(shut.length)) + "</summary><ul>" + shut.map(r => r.html).join("") + "</ul></details>" : "");
+  };
+  const openCount = rows => rows.filter(r => !r.closed).length;
   const body =
-    part("game", words.gmRepWindow, game.length) + (game.length ? "<ul>" + game.map(r => "<li><div><b>" + esc(r.title || r.key) + '</b> <span class="tag">' +
-      esc(words.gmRepState[r.state] || r.state) + "</span>" + issue(r.issue) + ' <span class="meta">' + esc(r.at ? when(r.at) : "") + "</span></div>" + text(r.text) + "</li>").join("") + "</ul>" : "") +
-    part("bugs", words.gmRepBugs, bugs.length) + (bugs.length ? "<ul>" + bugs.map(b => '<li><div><b>#' + b.id + "</b> " + (b.kind ? '<span class="tag">' + esc(b.kind) + "</span> " : "") +
-      '<span class="meta">' + esc(b.open ? words.gmRepOpen : words.gmRepClosed) + "</span></div>" + text(b.text) + (b.comment ? '<p class="gm-said gm">' + esc(b.comment) + "</p>" : "") + "</li>").join("") + "</ul>" : "") +
-    part("surveys", words.gmRepSurveys, surveys.length) + (surveys.length ? "<ul>" + surveys.map(v => "<li><div><b>" + esc(v.name || "#" + v.id) + '</b> <span class="meta">' + esc(v.at ? when(v.at) : "") + "</span></div>" +
-      (v.answers.length ? '<p class="meta">' + esc(v.answers.map(x => words.gmRepAnswer(x.question, x.answer) + (x.comment ? " (" + x.comment + ")" : "")).join(" · ")) + "</p>" : "") + text(v.comment) + "</li>").join("") + "</ul>" : "");
+    part("game", words.gmRepWindow, openCount(game)) + list(game.map(r => ({ row: r, html: item("game", r.key, "<b>" + esc(r.title || r.key) + '</b> <span class="tag">' +
+      esc(words.gmRepState[r.state] || r.state) + "</span>" + issue(r.issue) + ' <span class="meta">' + esc(r.at ? when(r.at) : "") + "</span>", text(r.text), r.closed) }))) +
+    part("bugs", words.gmRepBugs, openCount(bugs)) + list(bugs.map(b => ({ row: b, html: item("bugs", b.id, "<b>#" + b.id + "</b> " + (b.kind ? '<span class="tag">' + esc(b.kind) + "</span> " : "") +
+      (b.closed ? "" : '<span class="meta">' + esc(b.open ? words.gmRepOpen : words.gmRepClosed) + "</span>"), text(b.text) + (b.comment ? '<p class="gm-said gm">' + esc(b.comment) + "</p>" : ""), b.closed) }))) +
+    part("surveys", words.gmRepSurveys, openCount(surveys)) + list(surveys.map(v => ({ row: v, html: item("surveys", v.id, "<b>" + esc(v.name || "#" + v.id) + '</b> <span class="meta">' + esc(v.at ? when(v.at) : "") + "</span>",
+      (v.answers.length ? '<p class="meta">' + esc(v.answers.map(x => words.gmRepAnswer(x.question, x.answer) + (x.comment ? " (" + x.comment + ")" : "")).join(" · ")) + "</p>" : "") + text(v.comment), v.closed) })));
   return '<section class="card gm-tickets gm-reports"><h2>' + esc(words.gmReports) + ' <span class="sub">' + esc(words.gmReportsHelp) + "</span></h2>" +
-    (body || '<p class="empty">' + esc(words.gmNoReport) + "</p>") + "</section>";
+    '<p class="gm-result" id="gmReportResult" role="status"></p>' + (body || '<p class="empty">' + esc(words.gmNoReport) + "</p>") + "</section>";
 }
 
 function gmAccountHtml() {
@@ -544,7 +556,7 @@ function renderGm() {
       '<h2 class="later">' + esc(words.gmJournal) + '</h2><ul class="gm-journal">' + (journal || '<li class="empty">' + esc(words.gmJournalEmpty) + "</li>") + "</ul></section></div>";
   gmViews(host, words, waiting, online);
   if (waiting || !online) host.querySelectorAll("[data-gm]").forEach(button => {   // every action goes through the console
-    if (!["cancelstop", "schedule"].includes(button.dataset.gm)) { button.disabled = true; button.title = waiting ? words.gmNotReadyWhy : words.gmOffline; }
+    if (!["cancelstop", "schedule", "reportclose", "reportopen"].includes(button.dataset.gm)) { button.disabled = true; button.title = waiting ? words.gmNotReadyWhy : words.gmOffline; }
   });
   const filter = document.getElementById("gmFilter");
   filter.addEventListener("input", () => {
@@ -607,6 +619,7 @@ document.addEventListener("click", async event => {
   if (action === "ban") { body.duration = value("gmBanDuration"); body.reason = value("gmBanReason"); }
   if (action === "gmlevel") body.level = value("gmLevelGm");
   const ticket = button.closest("[data-ticket]"), world = ["restart", "stop", "cancelstop", "schedule"].includes(action);
+  const report = button.closest("[data-report]");
   if (action === "newaccount") {
     const made = gmNewAccount(value("gmNewName"), value("gmNewPassword")), said = document.getElementById("gmAccountResult");
     if (!made) { said.className = "gm-result bad"; said.textContent = words.gmNewBad; return; }
@@ -619,13 +632,17 @@ document.addEventListener("click", async event => {
     body.text = ticket.querySelector('[data-field="' + (action === "ticketnote" ? "note" : "answer") + '"]').value;
     about = "#" + body.ticket;
   }
+  if (report) {
+    const [kind, id] = report.dataset.report.split(/:(.*)/);
+    Object.assign(body, { kind: kind, id: id, guid: undefined, account: undefined });
+  }
   if (world && action !== "schedule") { body.minutes = Number(value("gmDelay") || 0); body.lang = lang; about = words.gmDelay(body.minutes); }
   if (action === "schedule") {
     Object.assign(body, { on: document.getElementById("gmPlanOn").checked, time: value("gmPlanTime"), warn: Number(value("gmPlanWarn")),
       days: [...document.querySelectorAll("[data-plan-day]")].filter(box => box.checked).map(box => Number(box.dataset.planDay)), guid: undefined, account: undefined });
   }
   if (GM_CONFIRM.includes(action) && !(await gmAsk(words.gmConfirm(button.textContent, about)))) return;
-  const out = document.getElementById(action === "newaccount" ? "gmAccountResult" : world ? "gmWorldResult" : ticket ? "gmTicketResult" : ["announce", "notify", "saveall"].includes(action) ? "gmResult" : "gmPickResult");
+  const out = document.getElementById(action === "newaccount" ? "gmAccountResult" : world ? "gmWorldResult" : ticket ? "gmTicketResult" : report ? "gmReportResult" : ["announce", "notify", "saveall"].includes(action) ? "gmResult" : "gmPickResult");
   out.className = "gm-result";
   out.textContent = "…";
   button.disabled = true;
@@ -733,7 +750,7 @@ function drawLiveChatLines() {
 function drawChatRecord() {
   const host = document.getElementById("liveChatRecord"), words = ZW(), state = LIVECHAT.record;
   if (!host) return;
-  if (!state || (state.recorded && state.next)) { host.innerHTML = ""; return; }
+  if (!state || (state.recorded && state.next)) { host.innerHTML = LIVECHAT.recordSaid ? '<p class="meta">' + esc(LIVECHAT.recordSaid) + "</p>" : ""; return; }
   const local = typeof ME === "undefined";
   const text = state.next ? words.chatRecordSoon : local ? words.chatRecordOff : words.chatRecordOffShared;
   host.innerHTML = '<p class="banner">' + esc(text) + (local && !state.next ? ' <button type="button" id="liveChatRecordGo">' + esc(words.chatRecordGo) + "</button>" : "") +
