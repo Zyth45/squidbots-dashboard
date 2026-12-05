@@ -1757,7 +1757,7 @@ def start_again(command, log):
         pass
     for attempt in range(8):
         with open(log, "a", encoding="utf-8") as out:
-            out.write("\n==== %s · start-world, attempt %d\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), attempt + 1))
+            out.write("\n==== %s - start-world, attempt %d\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), attempt + 1))
             out.flush()
             done = subprocess.call(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -1827,6 +1827,13 @@ def gm_overview(ctx):
     # so the page says so before a click. The monitor asks it every minute; a world without the monitor's console
     # (dashboard.json "console": false) is taken as ready.
     state = MONITOR.state(ctx.realm.key)
+    if data["console"] and MONITOR.use_ra and "ra" not in state:
+        # Not asked yet (a world that just opened its port): ask now, briefly, rather than call it ready.
+        try:
+            ra.command(ROOT, MONITOR._ra_port(ctx.realm), "server info", timeout=4)
+            state["ra"] = True
+        except ra.RaError:
+            state["ra"] = False
     data["consoleReady"] = bool(data["console"]) and state.get("ra") is not False
     data["consoleSince"] = state.get("at") if data["console"] and not data["consoleReady"] else None
     running = COUNTDOWNS.get(ctx.realm.key)

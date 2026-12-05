@@ -42,17 +42,19 @@ class RelanceTest(unittest.TestCase):
         ctx = type("C", (), {"realm": realm})()
         olds = squidbots.GM.overview, squidbots.MONITOR.state, squidbots._armory_names, squidbots.MONITOR.world_pid
         squidbots.MONITOR.world_pid = lambda realm: 1234
+        old_command, squidbots.ra.command = squidbots.ra.command, lambda *a, **k: 'Connected players: 0'
         squidbots.GM.overview = lambda ctx, port, running: {"console": running, "players": [], "tickets": []}
         squidbots._armory_names = lambda: ({}, {}, {})
         try:
             for state, ready in (({"running": True, "ra": False, "at": 5}, False), ({"running": True, "ra": True}, True),
-                                 ({"running": True}, True), ({"running": False}, False)):
+                                 ({"running": True}, True), ({"running": False}, False)):     # not asked yet: asked now
                 squidbots.MONITOR.state = lambda key, state=state: state
                 data = squidbots.gm_overview(ctx)
                 self.assertEqual(data["consoleReady"], ready, state)
                 self.assertEqual(data["consoleSince"], 5 if state.get("ra") is False else None)
         finally:
             squidbots.GM.overview, squidbots.MONITOR.state, squidbots._armory_names, squidbots.MONITOR.world_pid = olds
+            squidbots.ra.command = old_command
 
 
 if __name__ == "__main__":
