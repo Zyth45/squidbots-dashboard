@@ -311,7 +311,11 @@ function vivantPopulation(body, w) {
     '<h2 class="later">' + esc(w.capitals) + '</h2><div class="splits" id="vvCaps"></div>' +
     fold("souls", w.settingsLike, '<h2 class="later">' + esc(w.souls) + '</h2><div class="splits" id="vvSouls"></div>' +
       '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section>" +
-    '<section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div></section></div>' + everyoneCard + levelingCard(w, d.leveling);
+    '<section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div>' +
+    // Most talkative, small, under the zones (the user, 05/12: not worth a menu link of its own).
+    '<h2 class="later">' + esc(W.chatTitle) + ' <span class="sub" id="chatSub"></span></h2><div class="talkers" id="chat"></div></section></div>' +
+    everyoneCard + levelingCard(w, d.leveling);
+  if (typeof renderChat === "function") renderChat();
   const sides = z => { const f = z.faction || {}; return f.alliance == null && f.horde == null ? "" : w.alliance + " " + num(f.alliance || 0) + " · " + w.horde + " " + num(f.horde || 0); };
   if (d.leveling && document.getElementById("vvHourly")) levelCharts(w, d.leveling);
   dayLines(document.getElementById("vvLevelDays"), w, (VIVANT.gear || {}).days, [["p90", "var(--gold-bright)"], ["p50", "var(--gold)"], ["p10", "#c96b3a"]]

@@ -421,6 +421,8 @@ function showPage() {
   const part = hashParts()[1];
   if (wanted === "market" || (wanted === "vivant" && ["economy", "enchanters", "loot"].includes(part))) { location.replace("#economy"); return; }
   if (wanted === "vivant" && part === "groups") { location.replace("#groups"); return; }
+  // Chat stays a page of the server's own dashboard (the live feed); elsewhere its old link opens Living world.
+  if (wanted === "chat" && !document.querySelector('.nav-link[href="#chat"]')) { location.replace("#vivant"); return; }
   VIEW = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
   if (VIEW === "vivant" && hashParts()[1] === "health") VIEW = "vivant/health";
   PAGE = VIEWS[VIEW] || VIEW.split("/")[0];
@@ -958,13 +960,18 @@ function renderXpRate(data) {
   });
 }
 
+// Most talkative sits in Living world, under Where they are (the user, 05/12: no menu link of its own).
+// Living world redraws its cards on its own timer, so it calls renderChat() again with the last tally.
+let CHAT_TALLY = null;
 function renderChat(data) {
+  if (data) CHAT_TALLY = data.chat || null;
   const host = document.getElementById("chat");
-  const chat = data.chat;
+  const chat = CHAT_TALLY;
   const sub = document.getElementById("chatSub");
+  if (!host || !sub) return;
   if (!chat) { sub.textContent = ""; host.innerHTML = '<p class="empty">' + esc(W.chatNone) + "</p>"; return; }
   sub.textContent = W.chatSub(num(chat.messages), num(chat.talkers));
-  rankedList(host, chat.top, {
+  rankedList(host, (chat.top || []).slice(0, 5), {          // in small: the five chattiest
     value: t => t.messages, unit: W.chatUnit,
     line2: t => t.channel ? W.chatChannel(num(t.channel)) : W.chatOther,
   });

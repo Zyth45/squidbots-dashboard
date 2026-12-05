@@ -40,6 +40,14 @@ class PagesTest(unittest.TestCase):
         shared = re.sub(r'typeof \w+ === "function"\)( \w+\()?', "", shared)    # a call guarded by its typeof is fine
         self.assertEqual(sorted(n for n in missing if re.search(r"\b%s\b" % n, shared)), [])
 
+    def test_chat_link_only_on_this_machine(self):
+        """Most talkative moved to Living world (the user, 05/12): no Chat link where there is no live feed."""
+        for files in (squidbots.public_files(), squidbots.shared_files()):
+            self.assertNotIn('href="#chat"', page(files))
+            self.assertNotIn('id="chat"', page(files))          # Living world draws it now
+        self.assertIn('href="#armory"', page(squidbots.shared_files()))
+        self.assertIn('id="chat"', squidbots.shared_files()["static/vivant.js"].decode("utf-8"))
+
     def test_armory_tops_for_a_visitor(self):
         from webapp import access
         bot = {"name": "B", "bot": True, "level": 60, "class": "C", "zone": "Z", "value": 70}

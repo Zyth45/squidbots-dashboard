@@ -2366,7 +2366,9 @@ def shared_files():
     mains = "".join('<main class="page" data-page="%s" hidden>%s<div id="%s"></div></main>' % (name, tabs if name in ("server", "gm") else "", host)
                     for name, _words, host in SHARED_PAGES)
     page = replace_once(page, '<footer id="footer">', mains + '<footer id="footer">')
-    page = re.sub(r'(<a class="nav-link" href="#chat">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
+    # After Rankings: Chat is private since 05/12 (the shared page has no feed; Most talkative is in Living world).
+    page, found = re.subn(r'(<a class="nav-link" href="#stats">.*?</a>)', lambda m: m.group(1) + links, page, count=1, flags=re.S)
+    assert found, "the shared page lost its Rankings link"
     page = replace_once(page, '</nav>\n\n<div class="content">', groups + '</nav>\n\n<div class="content">')
     page = re.sub(r'(<script src="static/vivant\.js)', r'<script src="static/access.js"></script><script src="static/armory.js"></script>'
                   r'<script src="static/server.js"></script><script src="static/minds.js"></script>\1', page, count=1)
