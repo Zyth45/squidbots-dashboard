@@ -87,7 +87,8 @@ def at_home(address, headers):
 
 class Access:
     def __init__(self, query, refused_names, settings=None, clock=time.time):
-        """`query(sql)` gives rows of strings; `refused_names()` the console accounts, which never sign in here."""
+        """`query(sql)` gives rows of strings; `refused_names()` the console, service and bot accounts ("AHBOT%": every
+        name that begins so), which never sign in here and are never banned from here."""
         self.query, self.refused_names, self.clock = query, refused_names, clock
         self.levels = levels(settings or {})
         self.lock = threading.Lock()
@@ -162,7 +163,7 @@ class Access:
             good = hmac.compare_digest(expected, proof)
         if not good or not c["account"]:
             raise Refused("Wrong account name or password.", 401)
-        if c["name"] in {str(n).upper() for n in self.refused_names()}:
+        if self.refused(c["name"]):
             raise Refused("The server's console account cannot sign in here.")
         if hmac.compare_digest(number(verifier(c["name"], c["name"], c["salt"])), number(c["v"])):
             raise Refused("This account's password is its own name. Change it in the game first.")
@@ -214,6 +215,15 @@ class Access:
             self.sessions.pop(self._key(token), None)
 
     # ---- what a game master may do
+    def refused(self, name):
+        """A console, service or bot account: an exact name, or a "PREFIX%" pattern."""
+        name = str(name or "").strip().upper()
+        for kept in self.refused_names():
+            kept = str(kept or "").strip().upper()
+            if kept and (name.startswith(kept[:-1]) if kept.endswith("%") else name == kept):
+                return True
+        return False
+
     def may(self, level, action):
         return action in KINDS and level >= self.levels[KINDS[action]]
 
@@ -244,8 +254,8 @@ class Access:
             name = str(body.get("account") or "").strip().upper()
             if not NAME.match(name):
                 raise Refused("An account name is letters, digits and _ only.", 400)
-            if name in {str(n).upper() for n in self.refused_names()}:
-                raise Refused("The server's console account cannot be changed here.")
+            if self.refused(name):
+                raise Refused("The server's console, service and bot accounts cannot be changed here.")
             rows = self.query("SELECT id FROM %s.account WHERE username = '%s'" % (db["auth"], name))
         else:
             return

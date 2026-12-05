@@ -154,6 +154,11 @@ class AccessTest(unittest.TestCase):
         self.refused(lambda: check(chef, action="kick", guid=4), 403)      # the same level
         self.refused(lambda: check(chef, action="money", guid=2), 403)     # gold for oneself
         self.refused(lambda: check(chef, action="ban", account="CONSOLE"), 403)
+        bots = access.Access(self.fake.query, lambda: ["CONSOLE", "LOCAL", "AHBOT%", "RNDBOT%", "rndfp%"])
+        for name in ("RNDBOT12", "ahbot2", "LOCAL", "RNDFP7", "console"):              # bots and service: never from here
+            self.refused(lambda: bots.check(chef, DB, 1, {"action": "ban", "account": name}), 403)
+            self.refused(lambda: bots.check(chef, DB, 1, {"action": "unban", "account": name}), 403)
+        self.assertFalse(bots.refused("JOUEUR") or bots.refused("LOCALE"))
         self.refused(lambda: check(chef, action="gmlevel", account="JOUEUR"), 403)
         self.refused(lambda: check(chef, action="ahbot"), 403)
         self.refused(lambda: check(chef, action="kick", guid="3 OR 1"), 400)

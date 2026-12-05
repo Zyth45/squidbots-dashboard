@@ -405,6 +405,8 @@ def record_players_chat():
     template (a backup first), then ".reload config" on every running world that answers its console, so Live chat
     shows the players at once; one that does not takes them at its next start. No settingsPage needed: nothing else
     sets these lines, the launcher's own copy of the template included."""
+    if not CONTEXTS or not CONTEXTS[0].config_dir:          # a server whose files this dashboard does not know
+        raise FileNotFoundError("this server's worldserver.conf was not found")
     changed, backup = botconfig.enable_logs(CONTEXTS[0].config_dir, CONFIG_BACKUPS, botconfig.PLAYERS_CHAT)
     _PLAYERS_CHAT["at"] = 0
     reloaded, later = [], []
@@ -1644,7 +1646,9 @@ SURVEY_STOP = threading.Event()
 # the cut runs once an hour at most and only when the oldest line is past the days kept.
 CHAT_STAMP = re.compile(rb"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
 CHAT_CHUNK = 1024 * 1024
-CHAT_KEEP_DAYS = SETTINGS.get("chatKeepDays", 7) if isinstance(SETTINGS.get("chatKeepDays", 7), int) else 7
+CHAT_KEEP_DAYS = SETTINGS.get("chatKeepDays", 7)
+if isinstance(CHAT_KEEP_DAYS, bool) or not isinstance(CHAT_KEEP_DAYS, int):     # true is not a number of days
+    CHAT_KEEP_DAYS = 7
 
 
 def _chat_when(line):
@@ -2647,7 +2651,9 @@ def shared_files():
 
 
 ACCESS_SETTINGS = SETTINGS.get("access") if isinstance(SETTINGS.get("access"), dict) else {}
-ACCESS = access.Access(mysql, lambda: (ra.account(ROOT)[0], "local", "AHBOT"), ACCESS_SETTINGS)
+# The same names as ACCOUNTS keeps: banning a bots' or a service account from the page would break a realm.
+ACCESS = access.Access(mysql, lambda: [ra.account(ROOT)[0], "LOCAL", "AHBOT%", "RNDBOT%"] + [ctx.bot_like for ctx in CONTEXTS],
+                       ACCESS_SETTINGS)
 ACCESS_COOKIE = "squidbots_gm"
 ACCESS_BUSY = threading.BoundedSemaphore(4)       # each question to the database is a mysql.exe: a visitor cannot start hundreds
 ACCESS_NAMES = {"localhost", os.environ.get("COMPUTERNAME", "localhost").lower()}
