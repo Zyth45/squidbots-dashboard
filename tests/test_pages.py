@@ -35,12 +35,13 @@ class PagesTest(unittest.TestCase):
         top = {"at": 1, "every": 600, "unit": "points", "itemLevel": {"all": [player, bot], "players": [player], "bots": [bot]},
                "achievements": {"all": [player], "players": [player], "bots": []}}
         seen = access.public_armory(top)
-        self.assertNotIn("achievements", seen)                    # a visitor sees no one's achievements
+        self.assertEqual([c["name"] for c in seen["achievements"]["all"]], ["P"])   # the user, 05/12: visitors see them
         self.assertEqual([c["name"] for c in seen["itemLevel"]["all"]], ["P", "B"])
         self.assertNotIn("hours", seen["itemLevel"]["all"][0])     # a player's time played stays private
         hidden = access.public_armory(top, players=False)
         self.assertEqual([c["name"] for c in hidden["itemLevel"]["all"]], ["B"])
         self.assertEqual(hidden["itemLevel"]["players"], [])
+        self.assertEqual(hidden["achievements"]["all"], [])          # players hidden: their achievements too
 
 
 if __name__ == "__main__":

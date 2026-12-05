@@ -284,7 +284,7 @@ async function renderCharacter(name, popup) {
     ? '<table class="details">' + data.stats.values.map(v => "<tr><th>" + esc(v.name) + "</th><td>"
       + esc(Number.isInteger(v.value) ? num(v.value) : one(v.value)) + "</td></tr>").join("") + "</table>"
     : '<p class="empty">—</p>';
-  // A visitor of the shared page (webapp/access.py) gets no gold, no achievements, and no professions of a player.
+  // A visitor of the shared page (webapp/access.py) gets no gold and no professions of a player (achievements yes: the user, 05/12).
   const skills = !data.skills ? "" : data.skills.length ? data.skills.map(k => '<div class="skill"><div class="skill-head"><b>' + esc(k.name)
     + '</b><span class="meta">' + k.value + " / " + k.max + '</span></div><div class="skill-bar"><i style="width:'
     + Math.round(100 * k.value / Math.max(1, k.max)) + '%"></i></div></div>').join("")

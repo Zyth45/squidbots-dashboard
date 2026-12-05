@@ -252,7 +252,8 @@ class Access:
 
 # ---- what a visitor's armory shows: chosen key by key, so that a new one stays private until it is listed
 ANYONE = ("name", "race", "class", "spec", "level", "faction", "guild", "bot")
-SHEET = ANYONE + ("gear", "itemLevel", "stats", "names", "icons")
+# Achievements: shown to visitors too (the user, 05/12: « oui vue des hauts fait pour les visiteurs je valide »).
+SHEET = ANYONE + ("gear", "itemLevel", "stats", "names", "icons", "achievements")
 BOT_ONLY = ("online", "zone", "hours", "skills")
 PIECE_DROP = ("giver", "crafter", "enchantedBy", "originDetail")     # these may name someone
 
@@ -266,10 +267,10 @@ def public_character(character, keys=ANYONE):
 
 def public_armory(payload, players=True):
     """/api/armory or /api/armory/character for a visitor; None when the character is not shown."""
-    if "itemLevel" in payload and "achievements" in payload:    # the front page's tops: no achievements of anyone
+    if "every" in payload and "unit" in payload:               # the front page's tops (a sheet has itemLevel and achievements too)
         keep = lambda rows: [dict(public_character(c), value=c["value"]) for c in rows if players or c.get("bot")]  # noqa: E731
-        return {"at": payload["at"], "every": payload["every"], "unit": payload["unit"],
-                "itemLevel": {kind: keep(rows) if players or kind != "players" else [] for kind, rows in payload["itemLevel"].items()}}
+        return dict({key: {kind: keep(rows) if players or kind != "players" else [] for kind, rows in payload[key].items()}
+                     for key in ("itemLevel", "achievements")}, at=payload["at"], every=payload["every"], unit=payload["unit"])
     if "characters" in payload:
         return {"characters": [public_character(c) for c in payload["characters"] if players or c.get("bot")]}
     if not players and not payload.get("bot"):

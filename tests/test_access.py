@@ -163,8 +163,10 @@ class AccessTest(unittest.TestCase):
     def test_armory_for_visitors(self):
         player = {"name": "A", "level": 5, "bot": False, "online": True, "hours": 3, "money": 9, "events": {}, "achievements": {},
                   "gear": [{"slot": 1, "giver": "B"}], "nouveau": 1}
-        self.assertEqual(access.public_armory(player), {"name": "A", "level": 5, "bot": False, "gear": [{"slot": 1}]})
+        self.assertEqual(access.public_armory(player), {"name": "A", "level": 5, "bot": False, "gear": [{"slot": 1}], "achievements": {}})
         self.assertIsNone(access.public_armory(player, players=False))
+        sheet = dict(player, itemLevel=70, achievements={"count": 1, "points": 10, "latest": []})   # not taken for the tops
+        self.assertEqual(access.public_armory(sheet)["achievements"]["count"], 1)
         both = {"characters": [player, {"name": "R", "bot": True, "zone": "Z"}]}
         self.assertEqual(access.public_armory(both, players=False), {"characters": [{"name": "R", "bot": True, "zone": "Z"}]})
 
