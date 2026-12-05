@@ -127,6 +127,8 @@ class ZonesTest(unittest.TestCase):
         self.assertEqual(access.levels({})["whispers"], 1)          # the staff read them, to act on abuse (the user, 05/12)
         self.assertEqual(access.levels({"whispers": 1})["whispers"], 1)
         self.assertEqual(access.levels({"whispers": 0})["whispers"], 1)
+        self.assertEqual(access.levels({"whispers": 4})["whispers"], 4)          # 4 closes them to everybody
+        self.assertEqual(squidbots.SharedHandler.GET["/api/chat"][0], 1)          # never a visitor nor a level 0 account
 
     def test_server_logs(self):
         self.write("Server.log", ["start", "ERROR: no map 881", "Loaded 10 items", "WARN: slow"])

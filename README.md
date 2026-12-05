@@ -166,7 +166,8 @@ private networks only. `"lanListen": "<this-pc-address>"` limits the port to one
 with their game account (GM level 1 moderator, 2 game master, 3 administrator). Without `port` it is off; without `listen`
 it only answers on this PC. `dashboard.json` is read at start: restart the dashboard after a change. Optional keys:
 `"tickets"`, `"moderate"`, `"accounts"` (the level each needs), `"players": false` (the armory hides the players) and
-`"whispers": 1|2|3` (the level that reads the players' whispers in Live chat; 1, every staff member, by default). The page on
+`"whispers": 1|2|3|4` (staff can read whispers to act on abuse; requires chat logging to be turned on. The level that
+reads them in Live chat: 1, every staff member, by default; 4, nobody). The page on
 `localhost:8088` is never opened to the network.
 
 ## Logs some cards need
