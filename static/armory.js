@@ -175,11 +175,13 @@ async function searchArmory() {
 // The front page's tops (the server reads them every 10 minutes): who to open without knowing a name.
 let ARMORY_TOP = null, ARMORY_TOP_KIND = sessionGet("squidbots-armory-top") || "all";
 async function loadTops() {
+  renderTops();                       // what was read before, or "Loading…"
   ARMORY_TOP = await armoryApi("/top");
   renderTops();
 }
 function renderTops() {
   const host = document.getElementById("armoryTops"), words = AW(), data = ARMORY_TOP;
+  if (host && !data && typeof loadingHtml === "function") host.innerHTML = loadingHtml(words.loading);   // 2-3 s the first time (05/12)
   if (!host || !data) return;
   if (data.error) { host.innerHTML = '<p class="empty bad-text">' + esc(data.error) + "</p>"; return; }
   const kinds = [["all", words.topAll], ["players", words.topPlayers], ["bots", words.topBots]];

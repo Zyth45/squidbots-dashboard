@@ -954,6 +954,7 @@ document.addEventListener("click", event => {
 function showVivantPage(page) {
   clearInterval(vivantTimer);
   if (page !== "vivant") return;
+  if (VIVANT) renderVivant();       // Living world, Economy, Groups: drawn at once from what is there, then read again
   loadVivant();
   vivantTimer = setInterval(() => { if (!document.hidden) loadVivant(); }, 15000);
 }

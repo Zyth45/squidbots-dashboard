@@ -48,7 +48,7 @@ const WORDS = {
     logsDone: "Done: worldserver.conf now writes the journals. Restart the game server; the cards fill as the bots play.",
     logsNoFile: "worldserver.conf was not found next to the module configs.",
     navPvp: "PvP",
-    pvpLoading: "Reading the battlegrounds and arenas…",
+    pvpLoading: "Reading the battlegrounds and arenas…", loading: "Loading…",
     pvpError: "The PvP figures could not be read: ",
     pvpBgTitle: "Battlegrounds", pvpBgSub: "games and wins per side",
     pvpArenaTitle: "Arenas", pvpArenaSub: "rated fights, skirmishes not counted",
@@ -180,7 +180,7 @@ const WORDS = {
     logsDone: "C'est fait : worldserver.conf écrit maintenant les journaux. Redémarrez le serveur de jeu ; les cartes se rempliront à mesure que les bots jouent.",
     logsNoFile: "worldserver.conf est introuvable à côté des configs des modules.",
     navPvp: "JcJ",
-    pvpLoading: "Lecture des champs de bataille et des arènes…",
+    pvpLoading: "Lecture des champs de bataille et des arènes…", loading: "Chargement…",
     pvpError: "Les chiffres JcJ n'ont pas pu être lus : ",
     pvpBgTitle: "Champs de bataille", pvpBgSub: "parties et victoires par camp",
     pvpArenaTitle: "Arènes", pvpArenaSub: "combats cotés, escarmouches non comptées",
@@ -448,6 +448,19 @@ function showPage() {
   if (typeof showServerPage === "function") showServerPage(VIEW === "economy" ? "market" : PAGE);
   if (typeof showMindsPage === "function") showMindsPage(PAGE);/* private:end */
   if (typeof showVivantPage === "function") showVivantPage(PAGE);
+  showLoading();
+}
+// A page waiting for its data says so (the user, 05/12: a page blank for 3 s looked broken). The page's own drawing
+// replaces it when the data comes.
+const loadingHtml = text => '<div class="loading" role="status"><i aria-hidden="true"></i>' + esc(text || W.loading) + "</div>";
+function showLoading() {
+  for (const id of ["vivantPage", "gmPage", "serverPage", "marketPage", "mindsPage", "armory", "pvp"]) {
+    const host = document.getElementById(id);
+    if (host && !host.closest(".page[hidden]") && !host.childElementCount && !host.textContent.trim()) host.innerHTML = loadingHtml();
+  }
+  // The first figures of all (Overview, Bots, Rankings): one line above the page until they come.
+  const first = document.getElementById("firstLoad");
+  if (first) first.hidden = !!LAST;
 }
 window.addEventListener("hashchange", showPage);
 
@@ -986,7 +999,7 @@ let PVP = null, PVP_AT = 0, PVP_WINDOW = "24h";
 async function loadPvp() {
   const host = document.getElementById("pvp");
   if (PVP && !PVP.error && Date.now() - PVP_AT < 60000) { renderPvp(); return; }
-  if (!PVP) host.innerHTML = '<p class="empty">' + esc(W.pvpLoading) + "</p>";
+  if (!PVP) host.innerHTML = loadingHtml(W.pvpLoading);
   try {
     PVP = await (await fetch(realmFile(PVP_API), { cache: "no-store" })).json();
     PVP_AT = Date.now();
@@ -2396,13 +2409,14 @@ async function refresh() {
   try {
     const answer = await fetch(realmFile(API) + (PUBLIC ? "?t=" + Date.now() : ""), { cache: "no-store" });
     const data = await answer.json();
-    if (data && data.error) { renderOffline(data); return; }
+    if (data && data.error) { renderOffline(data); document.getElementById("firstLoad").hidden = true; return; }
     document.getElementById("offlineBanner").hidden = true;
     render(data);
     renderMap(data);
   } catch (error) {
     renderOffline({});
   }
+  document.getElementById("firstLoad").hidden = true;
 }
 applyWords();
 REALMS_READY = loadRealms();

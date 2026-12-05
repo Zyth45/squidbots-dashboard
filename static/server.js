@@ -58,7 +58,7 @@ const SERVER_WORDS = {
     gmRepIssue: n => "issue #" + n, gmRepOpen: "open", gmRepClosed: "closed", gmRepAnswer: (q, a) => "question " + q + ": " + a, gmRepUnreadable: "could not be read",
     gmTickets: "Tickets", gmTicketsHelp: "Players' requests from the game's help window.", gmNoTicket: "No open ticket.",
     gmAnswer: "Answer to the player", gmSendAnswer: "Answer", gmCloseTicket: "Close", gmNote: "Note between game masters",
-    gmSaveNote: "Add the note", gmAnswered: "answered", gmWaiting: n => n + (n > 1 ? " tickets" : " ticket") + " not answered yet", gmIsNote: "note",
+    gmSaveNote: "Add the note", gmAnswered: "answered", gmWaiting: n => n + (n > 1 ? " tickets" : " ticket") + " not answered yet", gmNewReports: n => n + (n > 1 ? " new reports" : " new report") + " since you last looked", gmIsNote: "note",
     gmWorld: "Restart or stop the world", gmWorldHelp: "Every player is warned in the game until the end. You can cancel during the countdown.",
     gmAdminConfirm: name => "Create " + name + " as an ADMINISTRATOR? It will have every right on this server, yours included.",
     gmPlan: "Planned restart", gmPlanOff: "None planned.", gmPlanNext: "next", gmPlanOn: "On", gmPlanAt: "at", gmPlanWarn: "warned", gmPlanSave: "Save",
@@ -124,7 +124,7 @@ const SERVER_WORDS = {
     gmRepIssue: n => "ticket GitHub n°" + n, gmRepOpen: "ouvert", gmRepClosed: "fermé", gmRepAnswer: (q, a) => "question " + q + " : " + a, gmRepUnreadable: "illisible",
     gmTickets: "Tickets", gmTicketsHelp: "Les demandes des joueurs, envoyées par la fenêtre d'aide du jeu.", gmNoTicket: "Aucun ticket ouvert.",
     gmAnswer: "Réponse au joueur", gmSendAnswer: "Répondre", gmCloseTicket: "Fermer", gmNote: "Note entre maîtres de jeu",
-    gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmWaiting: n => n + (n > 1 ? " tickets sans réponse" : " ticket sans réponse"), gmIsNote: "note",
+    gmSaveNote: "Ajouter la note", gmAnswered: "répondu", gmWaiting: n => n + (n > 1 ? " tickets sans réponse" : " ticket sans réponse"), gmNewReports: n => n + (n > 1 ? " nouveaux rapports" : " nouveau rapport") + " depuis ta dernière visite", gmIsNote: "note",
     gmWorld: "Redémarrer ou arrêter le monde", gmWorldHelp: "Les joueurs sont prévenus en jeu jusqu'à la fin. On peut annuler pendant le compte à rebours.",
     gmAdminConfirm: name => "Créer " + name + " comme ADMINISTRATEUR ? Il aura tous les droits sur ce serveur, les tiens compris.",
     gmPlan: "Redémarrage planifié", gmPlanOff: "Aucun de planifié.", gmPlanNext: "prochain", gmPlanOn: "Actif", gmPlanAt: "à", gmPlanWarn: "prévenus", gmPlanSave: "Enregistrer",
@@ -336,17 +336,39 @@ function srpX(name, password, salt) {
 /* ------------------------------------------------------------- game master ---- */
 let GMDATA = null, GM_PICK = null, GM_FILTER = "", GM_SAID = 0;
 
-// A red count on Tickets: the tickets no game master answered yet (the user, 05/12). The GM page refreshes it;
-// on other pages it is asked every 30 s, only by those who see the Tickets link.
-function ticketBadge(data) {
-  const link = document.querySelector('.nav-link[href="#tickets"]');
-  if (!link || !data || !Array.isArray(data.tickets)) return;
-  const waiting = data.tickets.filter(t => !t.answered).length;
+// Red counts on the menu (the user, 05/12): Tickets, the tickets no game master answered yet; Reports, the reports that
+// came since this browser last opened Reports (a report has no "read" state: it is read only). The GM page refreshes
+// them; on other pages they are asked every 30 s, only by those who see the links.
+function navBadge(href, count, title) {
+  const link = document.querySelector('.nav-link[href="' + href + '"]');
+  if (!link) return;
   let badge = link.querySelector(".nav-badge");
-  if (!waiting) { if (badge) badge.remove(); return; }
+  if (!count) { if (badge) badge.remove(); return; }
   if (!badge) { badge = document.createElement("b"); badge.className = "nav-badge"; link.append(badge); }
-  badge.textContent = waiting > 99 ? "99+" : String(waiting);
-  badge.title = SW().gmWaiting(waiting);
+  badge.textContent = count > 99 ? "99+" : String(count);
+  badge.title = title;
+}
+function reportsSeenKey(data) { return "squidbots-reports-seen-" + ((data.realm || {}).key || "coa"); }
+function reportsNewest(rep) {
+  const dates = (rep.game || []).concat(rep.surveys || []).map(r => r.at || 0);
+  return { at: Math.max(0, ...dates), bug: Math.max(0, ...(rep.bugs || []).map(b => b.id || 0)) };
+}
+function ticketBadge(data) {
+  if (!data || !Array.isArray(data.tickets)) return;
+  const waiting = data.tickets.filter(t => !t.answered).length;
+  navBadge("#tickets", waiting, SW().gmWaiting(waiting));
+  const rep = data.reports;
+  if (!rep) return;
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(reportsSeenKey(data)) || "null"); } catch (error) { /* private window */ }
+  if (VIEW === "reports") {                 // opened: what is there now is seen
+    seen = reportsNewest(rep);
+    try { localStorage.setItem(reportsSeenKey(data), JSON.stringify(seen)); } catch (error) { /* private window */ }
+  }
+  seen = seen || { at: 0, bug: 0 };
+  const fresh = (rep.game || []).concat(rep.surveys || []).filter(r => (r.at || 0) > seen.at).length +
+    (rep.bugs || []).filter(b => (b.id || 0) > seen.bug).length;
+  navBadge("#reports", fresh, SW().gmNewReports(fresh));
 }
 async function pollTickets() {
   const link = document.querySelector('.nav-link[href="#tickets"]');
