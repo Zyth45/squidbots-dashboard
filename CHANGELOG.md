@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.4.5 (in progress)
+## 3.4.5 (2026-12-10, for CoA Bots 3.4.7)
 
 - **Journals on a server without the launcher**: the Loot card and the PvP page offer **Turn the journals on** on the server PC's page, with no Settings page needed, and it writes the bots' loot and CoA journals too (BotLoot, CoaBots), which nothing else writes on a server built by hand (Docker, say). Before, only the players' chat could be turned on there, and the Loot card pointed to a button that was not shown. The running worlds read the lines again at once. On the launcher's server the bots' loggers stay the launcher's.
 
