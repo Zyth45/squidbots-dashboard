@@ -46,6 +46,7 @@ const WORDS = {
     logsHelp: "This server's worldserver.conf does not write the journals that the chat feed, the most talkative bots, notable finds, spells cast and the battlegrounds on the PvP page read. The dashboard can add the missing lines (the file is backed up first).",
     logsMissing: "Missing or turned off: ", logsApply: "Turn the journals on",
     logsDone: "Done: worldserver.conf now writes the journals. Restart the game server; the cards fill as the bots play.",
+    logsDoneNow: "Done: the running game server writes the journals now; the cards fill as the bots play.",
     logsNoFile: "worldserver.conf was not found next to the module configs.",
     navPvp: "PvP",
     pvpLoading: "Reading the battlegrounds and arenas…", loading: "Loading…",
@@ -178,6 +179,7 @@ const WORDS = {
     logsHelp: "Le worldserver.conf de ce serveur n'écrit pas les journaux que lisent le fil de chat, les plus bavards, les trouvailles, les sorts lancés et les champs de bataille de la page JcJ. Le dashboard peut ajouter les lignes manquantes (le fichier est sauvegardé avant).",
     logsMissing: "Absent ou désactivé : ", logsApply: "Activer les journaux",
     logsDone: "C'est fait : worldserver.conf écrit maintenant les journaux. Redémarrez le serveur de jeu ; les cartes se rempliront à mesure que les bots jouent.",
+    logsDoneNow: "C'est fait : le serveur de jeu écrit maintenant les journaux ; les cartes se rempliront à mesure que les bots jouent.",
     logsNoFile: "worldserver.conf est introuvable à côté des configs des modules.",
     navPvp: "JcJ",
     pvpLoading: "Lecture des champs de bataille et des arènes…", loading: "Chargement…",
@@ -1164,15 +1166,19 @@ async function renderArenaBots() {
 
 /* ---------------- the journals of worldserver.conf ---------------- */
 // Chat.log, BotLoot.log, CoaBots.log and the battleground tables are written only when worldserver.conf
-// asks for them; a server set up without those lines leaves several cards empty for good.
+// asks for them; a server set up without those lines leaves several cards empty for good. This PC's page only, with
+// or without settingsPage: a server run without the launcher has nobody else to write them (a player, 09/12).
+// A host with data-inside sits in another card (Loot): it is emptied, never the card hidden.
+let LOGS_SAID = "";
 async function renderLogSetup(hostId) {
   const host = document.getElementById(hostId);
-  if (!host || !(await configEditable())) return;
+  if (!host || PUBLIC) return;
+  if (LOGS_SAID) { host.innerHTML = '<p class="set-help">' + esc(LOGS_SAID) + "</p>"; return; }
   let state;
   try { state = await (await fetch("/api/logs", { cache: "no-store" })).json(); } catch (error) { return; }
-  const card = host.closest(".card");
-  if (!state.missing || !state.missing.length) { card.hidden = true; return; }
-  card.hidden = false;
+  const card = host.dataset.inside ? null : host.closest(".card");
+  if (!state.missing || !state.missing.length) { if (card) card.hidden = true; else host.innerHTML = ""; return; }
+  if (card) card.hidden = false;
   if (!state.present) { host.innerHTML = '<p class="empty">' + esc(W.logsNoFile) + "</p>"; return; }
   host.innerHTML = '<p class="set-help">' + esc(W.logsHelp) + '</p><p class="meta">' + esc(W.logsMissing + state.missing.join(", "))
     + '</p><button class="btn primary" type="button">' + esc(W.logsApply) + '</button><p class="meta"></p>';
@@ -1183,7 +1189,8 @@ async function renderLogSetup(hostId) {
       answer = await (await fetch("/api/logs", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
     } catch (error) { answer = { error: String(error) }; }
     if (answer.error) { note.textContent = answer.error; return; }
-    host.innerHTML = '<p class="set-help">' + esc(W.logsDone) + "</p>";
+    LOGS_SAID = answer.reloaded && answer.reloaded.length && !(answer.later || []).length ? W.logsDoneNow : W.logsDone;
+    host.innerHTML = '<p class="set-help">' + esc(LOGS_SAID) + "</p>";
   });
 }
 

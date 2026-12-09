@@ -210,6 +210,48 @@ class ZonesTest(unittest.TestCase):
         for action in ("reportclose", "reportopen"):
             self.assertEqual(access.KINDS[action], "tickets")                    # a moderator closes a report
 
+    def test_journals_on_a_server_without_the_launcher(self):
+        """A server built by hand (Docker, 09/12): no template, no launcher to write the bots' loggers, so "Turn the
+        journals on" writes them all, BotLoot and CoaBots included; on the launcher's server it leaves those to it."""
+        import botconfig, tempfile
+        with tempfile.TemporaryDirectory() as root:
+            modules = os.path.join(root, "env", "etc", "modules")
+            os.makedirs(modules)
+            live = os.path.join(root, "env", "etc", "worldserver.conf")
+            with open(live, "w", encoding="utf-8") as out:
+                out.write("ChatLog.Enable = 1\nAppender.Chat = 2,4,1,Chat.log,a\nLogger.chat.say = 4,Chat\n")
+            self.assertFalse(botconfig.launcher_managed(modules))
+            self.assertIn("Logger.playerbots.loot", botconfig.log_setup(modules)["missing"])
+            changed, _ = botconfig.enable_logs(modules, os.path.join(root, "backups"))
+            for key in ("Appender.BotLoot", "Logger.playerbots.loot", "Appender.CoaBots", "Logger.playerbots.coa"):
+                self.assertIn(key, changed)
+            self.assertNotIn("Logger.chat.say", changed)                      # a line already there is not written again
+            self.assertEqual(botconfig.log_setup(modules)["missing"], [])
+            text = open(live, encoding="utf-8").read()
+            self.assertEqual(text.count("Logger.playerbots.loot ="), 1)
+            self.assertEqual(botconfig.enable_logs(modules, os.path.join(root, "backups"))[0], [])
+        with tempfile.TemporaryDirectory() as root:                              # the launcher's server
+            modules = os.path.join(root, "CoA-Bots", "Core", "configs", "modules")
+            os.makedirs(modules)
+            os.makedirs(os.path.join(root, "Settings"))
+            live = os.path.join(root, "CoA-Bots", "Core", "configs", "worldserver.conf")
+            template = os.path.join(root, "Settings", "worldserver.conf.template")
+            for path in (live, template):
+                with open(path, "w", encoding="utf-8") as out:
+                    out.write("ChatLog.Enable = 0\n")
+            self.assertTrue(botconfig.launcher_managed(modules))
+            self.assertNotIn("Logger.playerbots.loot", botconfig.log_setup(modules)["missing"])
+            changed, _ = botconfig.enable_logs(modules, os.path.join(root, "backups"))
+            self.assertIn("ChatLog.Enable", changed)
+            for path in (live, template):
+                text = open(path, encoding="utf-8").read()
+                self.assertNotIn("BotLoot", text)                              # its next start writes them, once
+                self.assertNotIn("CoaBots", text)
+        # This PC's page turns them on without settingsPage; the shared page never.
+        self.assertNotIn("/api/logs", squidbots.SharedHandler.POST)
+        source = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "squidbots.py"), encoding="utf-8").read()
+        self.assertIn('if path == "/api/config" and not CONFIG_EDIT:', source)
+
     def test_server_version_from_its_files(self):
         """Shown on Server control with the world stopped too (05/12): CoA Bots' release.json, else the repack's."""
         import json as _json

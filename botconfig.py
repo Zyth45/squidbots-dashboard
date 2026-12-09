@@ -433,6 +433,24 @@ def worldserver_conf(conf_dir):
     return os.path.join(os.path.dirname(os.path.normpath(conf_dir)), WORLDSERVER)
 
 
+# The bots' loggers the CoA Bots launcher writes into its copy of worldserver.conf at every start. On its server the
+# dashboard never writes them (AzerothCore refuses a key written twice), and they are not missing: the next start brings
+# them. A server run without the launcher (built by hand, in Docker…) has nobody else to write them: the dashboard does.
+LAUNCHER_LINES = ("Logger.playerbots.chat", "Appender.BotLoot", "Logger.playerbots.loot", "Appender.CoaBots", "Logger.playerbots.coa")
+
+
+def launcher_managed(conf_dir):
+    """The CoA Bots launcher's server: <root>/CoA-Bots/Core/configs/modules, its worldserver.conf rebuilt from a template."""
+    parts = [part.lower() for part in os.path.normpath(conf_dir).replace("\\", "/").split("/")]
+    return "coa-bots" in parts and worldserver_template(conf_dir) is not None
+
+
+def _ours(conf_dir, lines):
+    """The journal lines the dashboard writes on this server: all of them, less the launcher's on its own server."""
+    lines = list(lines or LOG_LINES)
+    return [(key, value) for key, value in lines if key not in LAUNCHER_LINES] if launcher_managed(conf_dir) else lines
+
+
 def _log_line_ok(key, value):
     if value is None:
         return False
@@ -476,7 +494,7 @@ def log_setup(conf_dir):
     # makes at every start, so they are in worldserver.conf and not in the template.
     found = [_log_values(path) for path in files]
     return {"file": os.path.basename(files[0]), "present": True,
-            "missing": [key for key, _ in LOG_LINES if not any(_log_line_ok(key, values.get(key)) for values in found)]}
+            "missing": [key for key, _ in _ours(conf_dir, LOG_LINES) if not any(_log_line_ok(key, values.get(key)) for values in found)]}
 
 
 # The one journal line nothing else sets: CoA Bots writes its loggers into worldserver.conf at every start, not this.
@@ -508,9 +526,10 @@ def enable_logs(conf_dir, backup_dir, lines=None):
                if path and os.path.exists(path)]
     if not targets:
         raise FileNotFoundError("%s not found next to %s" % (WORLDSERVER, conf_dir))
+    lines = _ours(conf_dir, lines)
     changed = []
     for path in targets:
-        for key in _write_log_lines(path, backup_dir, lines):
+        for key in (_write_log_lines(path, backup_dir, lines) if lines else []):
             if key not in changed:
                 changed.append(key)
     return changed, ", ".join(os.path.basename(path) for path in targets) if changed else None

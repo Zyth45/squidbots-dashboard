@@ -59,7 +59,7 @@ const VIVANT_WORDS = {
     fateHelp: "What became of it (CoA Economy): unknown when the item left the paths that are followed (a trade, a mail…).",
     fateSummary: "What became of the items followed (bound when equipped, last 30 days)", fateRare: "Rares", fateEpic: "Epics",
     fateLegend: "sold, sold to a vendor: gold received · at the auction house, auction expired: asking price",
-    lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat page, Turn the journals on).",
+    lootOff: "No loot journal: the game server writes no BotLoot.log yet (Logger.playerbots.loot in worldserver.conf).",
     lootNone: "Nothing for this filter in the journal yet. Dungeons and raids are told apart only by a bot module that writes where an item dropped.",
     lootDemo: "Made-up loot: the journal is not there.",
     dcRuns: "Dungeon Clear runs (detail)", parts: n => n + " dc on in a row", leader: "led by", noRealRun: "No real run since the server start.", noSim: "No simulated dungeon right now.", noBg: "No simulated battleground right now.",
@@ -164,7 +164,7 @@ const VIVANT_WORDS = {
     fateHelp: "Ce qu’il est devenu (CoA Economy) : inconnu quand l’objet a quitté les chemins suivis (un échange, un courrier…).",
     fateSummary: "Ce que sont devenus les objets suivis (liés quand équipés, 30 derniers jours)", fateRare: "Rares", fateEpic: "Épiques",
     fateLegend: "vendu, vendu au marchand : or reçu · à l’hôtel des ventes, enchère expirée : prix demandé",
-    lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat, Activer les journaux).",
+    lootOff: "Pas de journal du butin : le serveur de jeu n’écrit pas encore de BotLoot.log (Logger.playerbots.loot dans worldserver.conf).",
     lootNone: "Rien pour ce filtre dans le journal pour l’instant. Donjons et raids ne se distinguent qu’avec un module de bots qui écrit où l’objet est tombé.",
     lootDemo: "Butin factice : le journal est absent.",
     dcRuns: "Runs Dungeon Clear (détail)", parts: n => n + " dc on à la suite", leader: "mené par", noRealRun: "Aucun run réel depuis le démarrage du serveur.", noSim: "Aucun donjon simulé en ce moment.", noBg: "Aucun champ de bataille simulé en ce moment.",
@@ -800,6 +800,8 @@ function enchantersCard(w) {
 // General loot: every find of BotLoot.log in one place (the Chat page's notable finds moved here, the user 24/11).
 function vivantLoot(body, w) {
   body.innerHTML = VIVANT.loot ? lootCard(w, VIVANT.loot) : '<section class="card"><p class="empty">' + esc(w.lootNone) + "</p></section>";
+  // No journal: on this PC's page, the journal lines worldserver.conf lacks and the button that writes them.
+  if (!PUBLIC && document.getElementById("vvLogSetup") && typeof renderLogSetup === "function") renderLogSetup("vvLogSetup");
 }
 
 // One loot card (BotLoot.log): where (dungeon, raid, world) and how good. Dungeons and raids show rare and epic only
@@ -845,7 +847,7 @@ function lootCard(w, loot) {
     '<div class="meta">ilvl ' + r.ilvl + lootFate(w, r.fate) + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
     "</div></td><td>" + (r.map === undefined ? '<span class="meta">' + esc(w.lootWorld) + "</span>" : esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "") + (r.sim ? ' <span class="meta">' + esc(w.lootSim) + "</span>" : "")) +
     (r.bossName ? '<div class="meta">' + esc(r.bossName) + "</div>" : "") + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
-  const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
+  const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" + (PUBLIC ? "" : '<div id="vvLogSetup" data-inside="1"></div>') : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
     '<p class="empty">' + esc(w.lootNone) + "</p>";
   return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") +
     (loot.trail ? '<p class="meta">' + esc(w.fateHelp) + "</p>" : "") + (loot.log ? pills : "") + body +
