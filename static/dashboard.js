@@ -515,7 +515,8 @@ async function loadRealms() {
   renderRealmChip();
   renderSubTabs();
   for (const node of document.querySelectorAll('.nav-link[href="#settings"]')) node.hidden = !CONFIG_EDIT;
-  for (const id of ["arenaBotsCard", "botLangCard", "logSetupChatCard", "logSetupPvpCard"]) {
+  // The journals' cards are not settings: they show without settingsPage too, and hide themselves when nothing is missing.
+  for (const id of ["arenaBotsCard", "botLangCard"]) {
     const card = document.getElementById(id);
     if (card && !CONFIG_EDIT) card.hidden = true;
   }
