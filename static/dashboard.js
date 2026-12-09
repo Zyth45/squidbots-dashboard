@@ -1191,7 +1191,9 @@ async function renderLogSetup(hostId) {
     } catch (error) { answer = { error: String(error) }; }
     if (answer.error) { note.textContent = answer.error; return; }
     LOGS_SAID = answer.reloaded && answer.reloaded.length && !(answer.later || []).length ? W.logsDoneNow : W.logsDone;
-    host.innerHTML = '<p class="set-help">' + esc(LOGS_SAID) + "</p>";
+    // The Loot card may have been drawn again meanwhile: write into the host on the page now, not the old one.
+    const shown = document.getElementById(hostId) || host;
+    shown.innerHTML = '<p class="set-help">' + esc(LOGS_SAID) + "</p>";
   });
 }
 
