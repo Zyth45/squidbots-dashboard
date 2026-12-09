@@ -207,8 +207,8 @@ page when the players' lines are missing.
 
 The Loot card (Living world) and the PvP page offer a **Turn the journals on** button on the server PC's own page when
 these lines are missing, with or without the Settings page: it sets the required ones in place, after a backup of
-`worldserver.conf`, then the running game server reads them again. On the SquidBots Server launcher's server, the
-bots' loggers (`BotLoot`, `CoaBots`, `playerbots.chat`) are left to the launcher, which writes them at every start.
+`worldserver.conf`, then the running game server reads them again. A line the running `worldserver.conf` already has
+(CoA Bots writes the bots' loggers into it at every start) is not added to the template it is rebuilt from.
 
 ## The Settings page
 

@@ -220,7 +220,6 @@ class ZonesTest(unittest.TestCase):
             live = os.path.join(root, "env", "etc", "worldserver.conf")
             with open(live, "w", encoding="utf-8") as out:
                 out.write("ChatLog.Enable = 1\nAppender.Chat = 2,4,1,Chat.log,a\nLogger.chat.say = 4,Chat\n")
-            self.assertFalse(botconfig.launcher_managed(modules))
             self.assertIn("Logger.playerbots.loot", botconfig.log_setup(modules)["missing"])
             changed, _ = botconfig.enable_logs(modules, os.path.join(root, "backups"))
             for key in ("Appender.BotLoot", "Logger.playerbots.loot", "Appender.CoaBots", "Logger.playerbots.coa"):
@@ -230,23 +229,30 @@ class ZonesTest(unittest.TestCase):
             text = open(live, encoding="utf-8").read()
             self.assertEqual(text.count("Logger.playerbots.loot ="), 1)
             self.assertEqual(botconfig.enable_logs(modules, os.path.join(root, "backups"))[0], [])
-        with tempfile.TemporaryDirectory() as root:                              # the launcher's server
-            modules = os.path.join(root, "CoA-Bots", "Core", "configs", "modules")
-            os.makedirs(modules)
-            os.makedirs(os.path.join(root, "Settings"))
-            live = os.path.join(root, "CoA-Bots", "Core", "configs", "worldserver.conf")
-            template = os.path.join(root, "Settings", "worldserver.conf.template")
-            for path in (live, template):
-                with open(path, "w", encoding="utf-8") as out:
+        for started in (True, False):
+            # The CoA Bots layout (a CoA-Bots folder and a template). Started by CoA Bots: its running worldserver.conf has
+            # the bots' loggers, the template does not get them. The same layout that nothing wrote them into (built by
+            # hand, started by other means): they are missing, and written in both, once.
+            with tempfile.TemporaryDirectory() as root:
+                modules = os.path.join(root, "CoA-Bots", "Core", "configs", "modules")
+                os.makedirs(modules)
+                os.makedirs(os.path.join(root, "Settings"))
+                live = os.path.join(root, "CoA-Bots", "Core", "configs", "worldserver.conf")
+                template = os.path.join(root, "Settings", "worldserver.conf.template")
+                with open(template, "w", encoding="utf-8") as out:
                     out.write("ChatLog.Enable = 0\n")
-            self.assertTrue(botconfig.launcher_managed(modules))
-            self.assertNotIn("Logger.playerbots.loot", botconfig.log_setup(modules)["missing"])
-            changed, _ = botconfig.enable_logs(modules, os.path.join(root, "backups"))
-            self.assertIn("ChatLog.Enable", changed)
-            for path in (live, template):
-                text = open(path, encoding="utf-8").read()
-                self.assertNotIn("BotLoot", text)                              # its next start writes them, once
-                self.assertNotIn("CoaBots", text)
+                with open(live, "w", encoding="utf-8") as out:
+                    out.write("ChatLog.Enable = 0\n" + ("Appender.BotLoot = 2,4,1,BotLoot.log,a\nLogger.playerbots.loot = 4,BotLoot\n"
+                                                        "Appender.CoaBots = 2,4,1,CoaBots.log,a\nLogger.playerbots.coa = 4,CoaBots\n"
+                                                        "Logger.playerbots.chat = 4,Chat\n" if started else ""))
+                self.assertEqual("Logger.playerbots.loot" in botconfig.log_setup(modules)["missing"], not started)
+                changed, _ = botconfig.enable_logs(modules, os.path.join(root, "backups"))
+                self.assertIn("ChatLog.Enable", changed)
+                self.assertEqual("Appender.BotLoot" in changed, not started)
+                self.assertEqual(botconfig.log_setup(modules)["missing"], [])
+                self.assertEqual(open(template, encoding="utf-8").read().count("Logger.playerbots.loot ="), 0 if started else 1)
+                self.assertEqual(open(live, encoding="utf-8").read().count("Logger.playerbots.loot ="), 1)
+                self.assertEqual(open(template, encoding="utf-8").read().count("ChatLog.Enable ="), 1)
         # This PC's page turns them on without settingsPage; the shared page never.
         self.assertNotIn("/api/logs", squidbots.SharedHandler.POST)
         source = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "squidbots.py"), encoding="utf-8").read()
