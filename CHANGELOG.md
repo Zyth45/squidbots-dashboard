@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not released)
+## 3.4.9 (2026-12-12, for CoA Bots 3.5.0)
 
 - **Linux**: Server control finds the worldserver and reads its memory, processor use and listening ports from /proc on a Linux server (built by hand or run in Docker), as it does on Windows. The /proc reading follows the Linux support [worldofd2](https://github.com/worldofd2) and [N3rdmade](https://github.com/N3rdmade) wrote for this dashboard.
 - **World console account from the environment**: a server without the repack's Settings/repack.json gives the RA account with `COA_RA_USERNAME` and `COA_RA_PASSWORD` (and `COA_RA_PORT`). The password is only sent to the console at 127.0.0.1, never written, shown or logged.
