@@ -4,6 +4,8 @@
 
 - **Linux**: Server control finds the worldserver and reads its memory, processor use and listening ports from /proc on a Linux server (built by hand or run in Docker), as it does on Windows. The /proc reading follows the Linux support [worldofd2](https://github.com/worldofd2) and [N3rdmade](https://github.com/N3rdmade) wrote for this dashboard.
 - **World console account from the environment**: a server without the repack's Settings/repack.json gives the RA account with `COA_RA_USERNAME` and `COA_RA_PASSWORD` (and `COA_RA_PORT`). The password is only sent to the console at 127.0.0.1, never written, shown or logged.
+- **Mail of several items**: on the game master page, Find looks up the world's items by name (or number), Add puts them in the mail (12 at most, as the game allows, each with its count) and Send by mail sends them in one mail. An item number alone still sends that one item.
+- **Teleport a player** to a place the console's `.tele` knows (the world's game_tele, offered as you type), from the player's line, after a confirmation. Game masters (level 2) by default, like Unstuck.
 
 ## 3.4.5 (2026-12-10, for CoA Bots 3.4.7)
 
