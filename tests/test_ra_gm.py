@@ -50,6 +50,32 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(received, ["local", "local", "server info"])
         self.assertEqual((info["players"], info["characters"], info["tick"], info["tickMean"]), (3, 412, 61, 58))
 
+    def test_account_from_the_environment(self):
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "Settings"))
+        with open(os.path.join(root, "Settings", "repack.json"), "w") as handle:
+            json.dump({"raUsername": "repack", "raPassword": "r", "raPort": 3444}, handle)
+        saved = {k: os.environ.pop(k, None) for k in (ra.ENV_USER, ra.ENV_PASSWORD, ra.ENV_PORT)}
+        try:
+            self.assertEqual(ra.account(root), ("repack", "r", 3444))
+            os.environ[ra.ENV_USER] = "dockerra"
+            self.assertEqual(ra.account(root), ("repack", "r", 3444))      # a name without its password: not taken
+            os.environ[ra.ENV_PASSWORD] = "p"
+            self.assertEqual(ra.account(root), ("dockerra", "p", 3444))
+            os.environ[ra.ENV_PORT] = "7878"
+            self.assertEqual(ra.account(tempfile.mkdtemp()), ("dockerra", "p", 7878))
+            os.environ[ra.ENV_PORT] = "99999"
+            self.assertEqual(ra.account(tempfile.mkdtemp()), ("dockerra", "p", 3443))
+            received = []
+            port = fake_console("ok", received)
+            ra.command(root, port, "server info", timeout=5)
+            self.assertEqual(received, ["dockerra", "p", "server info"])
+        finally:
+            for key, value in saved.items():
+                os.environ.pop(key, None)
+                if value is not None:
+                    os.environ[key] = value
+
     def test_no_line_break_reaches_the_console(self):
         self.assertEqual(ra.clean("hello\r\n.server shutdown 1"), "hello .server shutdown 1")
 
