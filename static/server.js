@@ -343,7 +343,7 @@ function srpX(name, password, salt) {
 /* ------------------------------------------------------------- game master ---- */
 let GMDATA = null, GM_PICK = null, GM_FILTER = "", GM_SAID = 0;
 // The mail being made (12 items at most, as the game allows), the last search, and the places .tele knows (read once).
-let GM_CART = [], GM_FOUND = [], GM_PLACES = null;
+let GM_CART = [], GM_FOUND = [], GM_PLACES = null, GM_TERM = "", GM_COUNT = 1;
 
 // Red counts on the menu (the user, 05/12): Tickets, the tickets no game master answered yet; Reports, the reports that
 // came since this browser last opened Reports (a report has no "read" state: it is read only). The GM page refreshes
@@ -590,8 +590,8 @@ function gmActionsHtml(p) {
     '<div class="gm-row">' + field("gmPlace", words.gmPlace, "text", ' list="gmPlaces" maxlength="64" autocomplete="off"') +
       '<datalist id="gmPlaces">' + (GM_PLACES || []).map(name => '<option value="' + esc(name) + '">').join("") + "</datalist>" +
       '<button class="btn small" data-gm="teleport">' + esc(words.gmTeleport) + "</button></div>" +
-    '<div class="gm-row">' + field("gmItemValue", words.gmItemId, "text", ' maxlength="60"') + '<button class="btn small" data-gm-find>' + esc(words.gmFind) + "</button>" +
-      field("gmItemCount", words.gmCount, "number", ' min="1" max="200" value="1"') + "</div>" +
+    '<div class="gm-row">' + field("gmItemValue", words.gmItemId, "text", ' maxlength="60" value="' + esc(GM_TERM) + '"') + '<button class="btn small" data-gm-find>' + esc(words.gmFind) + "</button>" +
+      field("gmItemCount", words.gmCount, "number", ' min="1" max="200" value="' + GM_COUNT + '"') + "</div>" +
     '<div class="gm-row" id="gmFound">' + gmFoundHtml() + "</div>" +
     '<div class="gm-row"><span class="gm-what">' + esc(words.gmMail) + "</span>" + (GM_CART.length ? GM_CART.map((item, i) =>
       '<span class="gm-attach">' + esc(item.name) + " ×" + item.count + ' <button class="btn small" data-gm-drop="' + i + '" aria-label="' + esc(words.gmDrop) + '">×</button></span>').join("") :
@@ -624,8 +624,8 @@ document.addEventListener("click", async event => {
   if (!find && !add && !drop) return;
   const words = SW(), out = document.getElementById("gmPickResult");
   if (find) {
-    const term = (document.getElementById("gmItemValue") || {}).value || "";
-    const answer = await getJson("/api/gm/find?items=" + encodeURIComponent(term.trim())).catch(error => ({ error: String(error) }));
+    const term = GM_TERM = ((document.getElementById("gmItemValue") || {}).value || "").trim();
+    const answer = await getJson("/api/gm/find?items=" + encodeURIComponent(term)).catch(error => ({ error: String(error) }));
     GM_FOUND = answer.items || [];
     if (out) { out.className = "gm-result" + (answer.error ? " bad" : ""); out.textContent = answer.error || (GM_FOUND.length ? "" : words.gmFindNone); }
     const found = document.getElementById("gmFound");
@@ -634,7 +634,7 @@ document.addEventListener("click", async event => {
   }
   if (add) {
     const item = GM_FOUND.find(v => String(v.id) === add.dataset.gmAdd);
-    const count = Math.max(1, Math.min(200, Number((document.getElementById("gmItemCount") || {}).value) || 1));
+    const count = GM_COUNT = Math.max(1, Math.min(200, Number((document.getElementById("gmItemCount") || {}).value) || 1));
     const already = item && GM_CART.find(v => v.id === item.id);
     if (already) already.count = Math.min(200, already.count + count);
     else if (item && GM_CART.length < 12) GM_CART.push({ id: item.id, name: item.name, count: count });

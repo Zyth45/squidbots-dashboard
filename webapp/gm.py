@@ -195,11 +195,14 @@ class Gm:
             raise GmError("Write 2 to 60 letters of the item's name, or its number.")
         like = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").encode("utf-8").hex()
         # One collation on both sides, whatever the table's and the connection's are.
-        where = "entry = %d" % int(term) if term.isdigit() and len(term) <= 9 else (
-            "CONVERT(name USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE "
-            "CONCAT('%%', CONVERT(X'%s' USING utf8mb4) COLLATE utf8mb4_unicode_ci, '%%')" % like)
+        name = "CONVERT(name USING utf8mb4) COLLATE utf8mb4_unicode_ci"
+        wanted = "CONVERT(X'%s' USING utf8mb4) COLLATE utf8mb4_unicode_ci" % like
+        where = "entry = %d" % int(term) if term.isdigit() and len(term) <= 9 else \
+            "%s LIKE CONCAT('%%', %s, '%%')" % (name, wanted)
+        # The names that start with the term first, the old items the game no longer uses last.
+        order = "%s LIKE CONCAT(%s, '%%') DESC, %s LIKE '%%deprecated%%', Quality DESC, ItemLevel DESC, entry" % (name, wanted, name)
         rows = self.query("SELECT entry, HEX(name), Quality, ItemLevel FROM {w}.item_template WHERE {where} "
-                          "ORDER BY Quality DESC, ItemLevel DESC, entry LIMIT 30".format(w=ctx.db["world"], where=where))
+                          "ORDER BY {order} LIMIT 30".format(w=ctx.db["world"], where=where, order=order))
         return [{"id": int(entry), "name": bytes.fromhex(name).decode("utf-8", "replace"), "quality": int(quality),
                  "level": int(level)} for entry, name, quality, level in rows]
 
