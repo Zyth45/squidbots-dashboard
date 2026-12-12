@@ -194,8 +194,10 @@ class Gm:
         if not 2 <= len(term) <= 60 and not term.isdigit():
             raise GmError("Write 2 to 60 letters of the item's name, or its number.")
         like = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").encode("utf-8").hex()
-        where = "entry = %d" % int(term) if term.isdigit() and len(term) <= 9 else \
-            "name LIKE CONCAT('%%', CONVERT(X'%s' USING utf8mb4), '%%')" % like
+        # One collation on both sides, whatever the table's and the connection's are.
+        where = "entry = %d" % int(term) if term.isdigit() and len(term) <= 9 else (
+            "CONVERT(name USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE "
+            "CONCAT('%%', CONVERT(X'%s' USING utf8mb4) COLLATE utf8mb4_unicode_ci, '%%')" % like)
         rows = self.query("SELECT entry, HEX(name), Quality, ItemLevel FROM {w}.item_template WHERE {where} "
                           "ORDER BY Quality DESC, ItemLevel DESC, entry LIMIT 30".format(w=ctx.db["world"], where=where))
         return [{"id": int(entry), "name": bytes.fromhex(name).decode("utf-8", "replace"), "quality": int(quality),
