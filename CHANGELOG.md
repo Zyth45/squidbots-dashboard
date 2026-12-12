@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not released)
+
+- **Linux**: Server control finds the worldserver and reads its memory, processor use and listening ports from /proc on a Linux server (built by hand or run in Docker), as it does on Windows. The /proc reading follows the Linux support [worldofd2](https://github.com/worldofd2) and [N3rdmade](https://github.com/N3rdmade) wrote for this dashboard.
+
 ## 3.4.5 (2026-12-10, for CoA Bots 3.4.7)
 
 - **Journals on a server without the launcher**: the Loot card and the PvP page offer **Turn the journals on** on the server PC's page, with no Settings page needed, and it writes the bots' loot and CoA journals too (BotLoot, CoaBots), which nothing else writes on a server built by hand (Docker, say). Before, only the players' chat could be turned on there, and the Loot card pointed to a button that was not shown. The running worlds read the lines again at once. A line the running worldserver.conf already has (CoA Bots writes the bots' loggers at every start) is not added to its template.
