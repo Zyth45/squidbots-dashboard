@@ -65,7 +65,8 @@ const WORDS = {
     pvpCharacters: "Characters", pvpBots: "bots", pvpPlayers: "players",
     pvpBgPlayed: "BG played", pvpArenaPlayed: "Arenas played", pvpWinRate: "Win rate", pvpOthers: "Everyone else",
     pvpPlays: "Plays", pvpFrom: "From ",
-    pvpTypes: { warsong: "Warsong Gulch", arathi: "Arathi Basin", alterac: "Alterac Valley", tous: "All" },
+    pvpTypes: { warsong: "Warsong Gulch", arathi: "Arathi Basin", alterac: "Alterac Valley", akhen: "Akhen City Ruins",
+      warsong_hiver: "Warsong Gulch (Winter)", oeil: "Eye of the Storm", tous: "All" },
     pvpObjectives: { captures: "Flags captured", drapeaux_rendus: "Flags returned", bases_attaquees: "Bases assaulted",
       bases_defendues: "Bases defended", tours_prises: "Towers taken", tours_defendues: "Towers defended",
       cimetieres_pris: "Graveyards taken", cimetieres_defendus: "Graveyards defended", mines: "Mines taken" },
@@ -198,7 +199,8 @@ const WORDS = {
     pvpCharacters: "Personnages", pvpBots: "bots", pvpPlayers: "joueurs",
     pvpBgPlayed: "BG joués", pvpArenaPlayed: "Arènes jouées", pvpWinRate: "Taux de victoire", pvpOthers: "Tous les autres",
     pvpPlays: "Participations", pvpFrom: "Depuis le ",
-    pvpTypes: { warsong: "Goulet des Chanteguerres", arathi: "Bassin d'Arathi", alterac: "Vallée d'Alterac", tous: "Tous" },
+    pvpTypes: { warsong: "Goulet des Chanteguerres", arathi: "Bassin d'Arathi", alterac: "Vallée d'Alterac", akhen: "Akhen City Ruins",
+      warsong_hiver: "Goulet des Chanteguerres (hiver)", oeil: "L'Œil du cyclone", tous: "Tous" },
     pvpObjectives: { captures: "Drapeaux capturés", drapeaux_rendus: "Drapeaux rendus", bases_attaquees: "Bases attaquées",
       bases_defendues: "Bases défendues", tours_prises: "Tours prises", tours_defendues: "Tours défendues",
       cimetieres_pris: "Cimetières pris", cimetieres_defendus: "Cimetières défendus", mines: "Mines prises" },
@@ -1066,7 +1068,9 @@ function renderPvp() {
   // Alliance in blue, Horde in red, the colours of the bars: a pair reads without its header.
   const vs = (a, h) => '<span class="num" style="color:var(--alliance)">' + n(a) + '</span> · <span class="num" style="color:var(--horde)">'
     + n(h) + "</span>";
-  const bgRows = ["warsong", "arathi", "alterac"].map(key => {
+  // Every battleground of the list has its line, even at 0 games. The last two are on trial (to take out: drop them here
+  // and their BG_TYPES block in tools/pvp_build.py).
+  const bgRows = ["warsong", "arathi", "alterac", "akhen", "warsong_hiver", "oeil"].map(key => {
     const b = bg[key] || {}, v = b.victoires || {}, k = b.coups_fatals || {};
     const objectives = (b.objectifs || []).map(o => esc(W.pvpObjectives[o.cle] || o.cle) + " "
       + vs(o.alliance, o.horde)).join("<br>");

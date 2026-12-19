@@ -12,7 +12,7 @@ que poser des valeurs par défaut (chemins, bases dev_*, repères de version) ; 
 Ce qui sort (agrégé, AUCUN nom de personnage, de compte ni d'adresse) :
   - periodes : « 24h » (les dernières 24 h) et « depuis » (--depuis ; sans --depuis : tout l'historique), bornées par
     --plancher (rien n'est compté avant : v8 du 05/10 23:12, correctifs Warsong et Arathi, valeur par défaut de pvp_machines.json) ;
-  - bg[période] : par type (warsong, arathi, alterac, et « tous ») : parties, victoires Alliance / Horde, joueurs par
+  - bg[période] : par type (warsong, arathi, alterac, akhen, warsong_hiver, oeil, et « tous ») : parties, victoires Alliance / Horde, joueurs par
     partie, objectifs par camp (Warsong : captures, drapeaux rendus ; Arathi : bases attaquées / défendues ; Alterac :
     cimetières, tours, mines), coups fatals par camp, coups fatals par classe (avec le nombre de participations) ;
   - arenes[période] : par type (1v1, 2v2, 3v3, « tous » ; CoA n'a pas de 5v5) : combats cotés, durée moyenne et médiane, victoires par classe,
@@ -69,9 +69,17 @@ RACES_ALLIANCE = {1, 3, 4, 7, 11}
 AURA_HIGH_RISK = 1004019
 AURA_WAR_MODE = 1004119
 # pvpstats_battlegrounds.type -> clé ; attr_1..attr_5 de pvpstats_players selon le type (score du champ de bataille).
-BG_TYPES = {2: "warsong", 3: "arathi", 1: "alterac"}
+# 836 Akhen City Ruins (CoA, capture du drapeau 5c5, carte 1911) : BattlegroundCTF du cœur hérite de BattlegroundWS, donc
+# mêmes attr_1 (drapeaux capturés) et attr_2 (drapeaux rendus) que Warsong.
+BG_TYPES = {2: "warsong", 3: "arathi", 1: "alterac", 836: "akhen"}
+# En essai, à valider par l'user (retirer ce bloc et les deux clés de BG_LIGNES de dashboard.js pour les ôter) :
+# 35 Warsong Gulch (Winter) (CTF, carte 1682, battleground_template du cœur) ; 7 Eye of the Storm (attr_1 = drapeaux capturés).
+BG_TYPES.update({35: "warsong_hiver", 7: "oeil"})
 BG_OBJECTIFS = {
     "warsong": [("captures", 1), ("drapeaux_rendus", 2)],
+    "akhen": [("captures", 1), ("drapeaux_rendus", 2)],
+    "warsong_hiver": [("captures", 1), ("drapeaux_rendus", 2)],
+    "oeil": [("captures", 1)],
     "arathi": [("bases_attaquees", 1), ("bases_defendues", 2)],
     "alterac": [("tours_prises", 3), ("tours_defendues", 4), ("cimetieres_pris", 1), ("cimetieres_defendus", 2),
                 ("mines", 5)],

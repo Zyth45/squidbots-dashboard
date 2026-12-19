@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Akhen City Ruins on the PvP page**: the Battlegrounds card has a line for Akhen City Ruins (games, wins per side, killing blows, flags captured and returned, as for Warsong Gulch). On trial: Warsong Gulch (Winter) and Eye of the Storm (flags captured) get their line too. Every battleground keeps its line at 0 games.
+
 ## 3.4.9 (2026-12-12, for CoA Bots 3.5.0)
 
 - **Linux**: Server control finds the worldserver and reads its memory, processor use and listening ports from /proc on a Linux server (built by hand or run in Docker), as it does on Windows. The /proc reading follows the Linux support [worldofd2](https://github.com/worldofd2) and [N3rdmade](https://github.com/N3rdmade) wrote for this dashboard.
