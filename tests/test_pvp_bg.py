@@ -18,10 +18,15 @@ class BattlegroundTypes(unittest.TestCase):
         self.assertEqual(pvp_build.BG_TYPES[836], "akhen")
         self.assertEqual(pvp_build.BG_OBJECTIFS["akhen"], pvp_build.BG_OBJECTIFS["warsong"])
 
-    def test_trial_types(self):
-        self.assertEqual(pvp_build.BG_TYPES[35], "warsong_hiver")
+    def test_eye_of_the_storm(self):
         self.assertEqual(pvp_build.BG_TYPES[7], "oeil")
         self.assertEqual(pvp_build.BG_OBJECTIFS["oeil"], [("captures", 1)])
+
+    def test_winter_versions_count_in_the_line_they_copy(self):
+        # the core writes GetBgTypeID(true): 34 / 35 for a winter game, never 3 / 2
+        self.assertEqual(pvp_build.BG_TYPES[34], "arathi")
+        self.assertEqual(pvp_build.BG_TYPES[35], "warsong")
+        self.assertEqual(pvp_build.BG_CLES, ["warsong", "arathi", "alterac", "akhen", "oeil"])
 
     def test_keys_are_vocabulary(self):
         for cle in pvp_build.BG_TYPES.values():
@@ -40,6 +45,15 @@ class BattlegroundTypes(unittest.TestCase):
         self.assertEqual((obj["captures"]["alliance"], obj["captures"]["horde"]), (3, 0))
         self.assertEqual((obj["drapeaux_rendus"]["alliance"], obj["drapeaux_rendus"]["horde"]), (1, 2))
 
+    def test_winter_game_lands_in_its_line(self):
+        parties = [(1, 1, 2, "2026-12-20 10:00:00"), (2, 0, 35, "2026-12-20 11:00:00"), (3, 1, 34, "2026-12-20 12:00:00"),
+                   (4, 0, 836, "2026-12-20 13:00:00")]
+        joueurs = {i: [joueur(True, 1, 1, [1, 0, 0, 0, 0])] for i in range(1, 5)}
+        b = pvp_build.bilan_par_type(parties, joueurs)
+        self.assertEqual(sorted(b), sorted(pvp_build.BG_CLES))
+        self.assertEqual({k: v["parties"] for k, v in b.items()},
+                         {"warsong": 2, "arathi": 1, "alterac": 0, "akhen": 1, "oeil": 0})
+
     def test_zero_game_line(self):
         b = pvp_build.bilan_bg([], {}, "akhen")
         self.assertEqual(b["parties"], 0)
@@ -49,7 +63,7 @@ class BattlegroundTypes(unittest.TestCase):
         with open(os.path.join(HERE, "static", "dashboard.js"), encoding="utf-8") as f:
             js = f.read()
         lignes = re.search(r"const bgRows = \[([^\]]*)\]", js).group(1)
-        for cle in pvp_build.BG_TYPES.values():
+        for cle in pvp_build.BG_CLES:
             self.assertIn('"%s"' % cle, lignes)
             self.assertEqual(len(re.findall(r"\b%s: \"" % cle, js)), 2, cle)   # English and French
 

@@ -12,7 +12,7 @@ que poser des valeurs par défaut (chemins, bases dev_*, repères de version) ; 
 Ce qui sort (agrégé, AUCUN nom de personnage, de compte ni d'adresse) :
   - periodes : « 24h » (les dernières 24 h) et « depuis » (--depuis ; sans --depuis : tout l'historique), bornées par
     --plancher (rien n'est compté avant : v8 du 05/10 23:12, correctifs Warsong et Arathi, valeur par défaut de pvp_machines.json) ;
-  - bg[période] : par type (warsong, arathi, alterac, akhen, warsong_hiver, oeil, et « tous ») : parties, victoires Alliance / Horde, joueurs par
+  - bg[période] : par type (warsong, arathi, alterac, akhen, oeil, et « tous » ; les versions d'hiver dans leur ligne) : parties, victoires Alliance / Horde, joueurs par
     partie, objectifs par camp (Warsong : captures, drapeaux rendus ; Arathi : bases attaquées / défendues ; Alterac :
     cimetières, tours, mines), coups fatals par camp, coups fatals par classe (avec le nombre de participations) ;
   - arenes[période] : par type (1v1, 2v2, 3v3, « tous » ; CoA n'a pas de 5v5) : combats cotés, durée moyenne et médiane, victoires par classe,
@@ -71,14 +71,15 @@ AURA_WAR_MODE = 1004119
 # pvpstats_battlegrounds.type -> clé ; attr_1..attr_5 de pvpstats_players selon le type (score du champ de bataille).
 # 836 Akhen City Ruins (CoA, capture du drapeau 5c5, carte 1911) : BattlegroundCTF du cœur hérite de BattlegroundWS, donc
 # mêmes attr_1 (drapeaux capturés) et attr_2 (drapeaux rendus) que Warsong.
-BG_TYPES = {2: "warsong", 3: "arathi", 1: "alterac", 836: "akhen"}
-# En essai, à valider par l'user (retirer ce bloc et les deux clés de BG_LIGNES de dashboard.js pour les ôter) :
-# 35 Warsong Gulch (Winter) (CTF, carte 1682, battleground_template du cœur) ; 7 Eye of the Storm (attr_1 = drapeaux capturés).
-BG_TYPES.update({35: "warsong_hiver", 7: "oeil"})
+BG_TYPES = {2: "warsong", 3: "arathi", 1: "alterac", 836: "akhen", 7: "oeil"}
+# 7 Eye of the Storm (attr_1 = drapeaux capturés). Versions d'hiver (le cœur écrit GetBgTypeID(true), donc 34 ou 35, pas
+# 3 ou 2) : comptées dans la ligne du champ de bataille qu'elles copient (le module les joue comme lui, CoaSeasonalBg.h) :
+# 34 Arathi Basin (Winter) -> arathi, 35 Warsong Gulch (Winter) -> warsong (mêmes attr_1 / attr_2).
+BG_TYPES.update({34: "arathi", 35: "warsong"})
+BG_CLES = list(dict.fromkeys(BG_TYPES.values()))   # une ligne par clé, dans l'ordre
 BG_OBJECTIFS = {
     "warsong": [("captures", 1), ("drapeaux_rendus", 2)],
     "akhen": [("captures", 1), ("drapeaux_rendus", 2)],
-    "warsong_hiver": [("captures", 1), ("drapeaux_rendus", 2)],
     "oeil": [("captures", 1)],
     "arathi": [("bases_attaquees", 1), ("bases_defendues", 2)],
     "alterac": [("tours_prises", 3), ("tours_defendues", 4), ("cimetieres_pris", 1), ("cimetieres_defendus", 2),
@@ -233,6 +234,12 @@ def bilan_bg(parties, joueurs_par_bg, cle_type):
         tot = {c: camps[c]["attr"][i - 1] for c in CAMPS}
         out["objectifs"].append({"cle": nom, "total": tot["alliance"] + tot["horde"], **tot})
     return out
+
+
+def bilan_par_type(parties, joueurs_par_bg):
+    """Une ligne par clé de BG_CLES : les parties de tous les types qui y mènent (une version d'hiver dans la ligne de
+    celle qu'elle copie)."""
+    return {t: bilan_bg([g for g in parties if BG_TYPES.get(g[2]) == t], joueurs_par_bg, t) for t in BG_CLES}
 
 
 def histo(durees):
@@ -467,7 +474,7 @@ def main():
         sortie_periodes.append({"cle": cle, "titre": titres, "debut": debut or None, "fin": fin,
                                 "debut_utc": utc(debut), "fin_utc": utc(fin), "coupee": coupee})
         dans = [g for g in bgs if (not debut or g[3] >= debut) and g[3] <= fin]
-        bg_out[cle] = {t: bilan_bg([g for g in dans if g[2] == n], joueurs_par_bg, t) for n, t in BG_TYPES.items()}
+        bg_out[cle] = bilan_par_type(dans, joueurs_par_bg)
         bg_out[cle]["tous"] = bilan_bg(dans, joueurs_par_bg, "tous")
         cb = [c for c in combats if (not debut or c["t"] >= debut) and c["t"] <= fin]
         arenes_out[cle] = {t: bilan_arenes([c for c in cb if c["type"] == n], membres_par_combat) for n, t in ARENE_TYPES.items()}

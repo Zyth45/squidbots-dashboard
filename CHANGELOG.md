@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Akhen City Ruins on the PvP page**: the Battlegrounds card has a line for Akhen City Ruins (games, wins per side, killing blows, flags captured and returned, as for Warsong Gulch). On trial: Warsong Gulch (Winter) and Eye of the Storm (flags captured) get their line too. Every battleground keeps its line at 0 games.
+- **Akhen City Ruins and Eye of the Storm on the PvP page**: the Battlegrounds card has a line for Akhen City Ruins (games, wins per side, killing blows, flags captured and returned, as for Warsong Gulch) and one for Eye of the Storm (flags captured). The winter versions of Warsong Gulch and Arathi Basin count in the line of the battleground they copy: until now a winter game only showed in "All". Every battleground keeps its line at 0 games.
 
 ## 3.4.9 (2026-12-12, for CoA Bots 3.5.0)
 
