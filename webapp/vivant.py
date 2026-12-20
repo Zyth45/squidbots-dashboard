@@ -437,14 +437,19 @@ class Vivant:
             today, week, sim_day = sim_days(now)
             raids = {}
             new = lambda m: {"map": m, "alliance": 0, "horde": 0, "last": None, "tonight": False}
-            for mapid, team, bots in self.query("SELECT map, team, COUNT(*) FROM {c}.coa_world_raid_sim WHERE guid > 0 AND week = {w} "
-                                                "GROUP BY map, team".format(c=c, w=int(week))):
+            # A raid still going has its raiders' rows (their day) before its own row (written when the evening is over).
+            for mapid, team, bots, day in self.query("SELECT map, team, COUNT(*), MAX(day) FROM {c}.coa_world_raid_sim WHERE guid > 0 "
+                                                     "AND week = {w} GROUP BY map, team".format(c=c, w=int(week))):
                 r = raids.setdefault(int(mapid), new(int(mapid)))
                 r["horde" if int(team) == 1 else "alliance"] += int(bots)
+                r["day"] = max(r.get("day", 0), int(day))
             for mapid, day in self.query("SELECT map, day FROM {c}.coa_world_raid_sim WHERE guid = 0".format(c=c)):
                 r = raids.setdefault(int(mapid), new(int(mapid)))
-                r["last"] = day_date(int(day))
-                r["tonight"] = int(day) == today
+                r["day"] = max(r.get("day", 0), int(day))
+            for r in raids.values():
+                day = r.pop("day", 0)
+                r["last"] = day_date(day) if day else None
+                r["tonight"] = day == today
             runs = {"1": 0, "2": 0, "3": 0}
             for count, bots in self.query("SELECT runs, COUNT(*) FROM {c}.coa_world_sim_daily WHERE day = {d} GROUP BY runs".format(c=c, d=int(sim_day))):
                 if int(count) > 0:

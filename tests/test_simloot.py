@@ -62,7 +62,8 @@ class RaidWeek(unittest.TestCase):
     def test_counts_only(self):
         now = 1_800_000_000
         today = vivant.sim_days(now)[0]
-        v = self.make({"guid > 0": [(409, 0, 12), (409, 1, 10), (309, 0, 10)], "guid = 0": [(409, today), (309, today - 3)],
+        v = self.make({"guid > 0": [(409, 0, 12, today), (409, 1, 10, today), (309, 0, 10, today - 3), (229, 0, 4, today)],
+                       "guid = 0": [(409, today), (309, today - 3)],
                        "coa_world_sim_daily": [(1, 40), (2, 25), (3, 9), (4, 1)]})
         out = v._raid_week(now)
         self.assertTrue(all("COUNT(*)" in q or "guid = 0" in q for q in v.asked))
@@ -71,6 +72,8 @@ class RaidWeek(unittest.TestCase):
         zg = [r for r in out["raids"] if r["map"] == 309][0]
         self.assertEqual((zg["alliance"], zg["horde"], zg["tonight"]), (10, 0, False))
         self.assertEqual(out["runs60"], {"1": 40, "2": 25, "3": 10})
+        going = [r for r in out["raids"] if r["map"] == 229][0]   # still going: no raid row yet, its raiders say tonight
+        self.assertEqual((going["alliance"], going["tonight"], going["last"]), (4, True, vivant.day_date(today)))
         self.assertNotIn("name", {k for r in out["raids"] for k in r} - {"name"})
         self.assertIs(v._raid_week(now + 10), out)   # read again after 5 min only
 
