@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.6.0 (2026-12-20, for CoA Bots 3.6.0)
 
 - **Evening raids and level 60 runs on the Groups tab**: a card shows this week's evening raids of CoA Bots 3.6.0 (Molten Core, Zul'Gurub) with their raiders by side and their last evening, and the simulated dungeons card says how many level 60 bots made 1, 2 or 3 runs today (3 at most a day). Counts only, read every 5 minutes; nothing shows on an older server.
 - **Evening raids in the Loot tab**: the items the evening raids of CoA Bots 3.6.0 (Molten Core, Zul'Gurub) give the bots are listed with the raid's finds, as the simulated dungeons' are with the dungeons'.
