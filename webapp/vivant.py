@@ -56,6 +56,28 @@ def day_extra(out):
     return extra
 
 
+RAID_NAMES = {409: "Molten Core", 309: "Zul'Gurub"}
+
+
+def local_midnight(now):
+    t = time.localtime(now)
+    return int(time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
+
+
+def sim_days(now):
+    """The days of CoA Bots 3.6.0's evening raids and level 60 runs, as the module counts them from the local midnight:
+    (raid day, raid week, run day). CoaWorldRaidSimRules.h: DayIndex = (midnight + 12 h) / 1 day, week = (day + 3) / 7
+    (from Monday); CoaWorldDungeonSim.cpp SimDay = midnight / 1 day."""
+    midnight = local_midnight(now)
+    day = (midnight + 43200) // 86400
+    return day, (day + 3) // 7, midnight // 86400
+
+
+def day_date(day):
+    """A raid day (DayIndex) as its date, YYYY-MM-DD."""
+    return time.strftime("%Y-%m-%d", time.gmtime(day * 86400))
+
+
 class Vivant:
     def __init__(self, ctx, query=None, squidbot_dir=None, demo=False, dbc_dir=None, gear_every=gear.EVERY):
         self.ctx, self.query = ctx, query
@@ -65,6 +87,7 @@ class Vivant:
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
         self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its finds named)
         self.simloot = (0, [])      # (when read, the simulated dungeons' finds): coa_item_origin, read again every 5 min
+        self.raidsim = (0, None)      # (when read, CoA Bots 3.6.0 evening raids and level 60 runs): counts, read again every 5 min
         self.journal = LootJournal(ctx.file("vivant-loot.json"))    # the finds kept, read on from where it stopped
         self.trail = trail.ItemTrail(ctx.file("vivant-trail.json"))   # what became of each epic (CoA Economy 3.4)
         self.bonding = {}   # item entry -> item_template.bonding, for the finds that may get an "unknown" badge
@@ -399,7 +422,41 @@ class Vivant:
             return {}
         return {"real": out["world"].get("groups") if world_on else None, "worldOn": world_on,
                 "sim": out["monde"].get("dungeon_sim") if monde_on else None,
-                "bg": out["monde"].get("bg_sim") if monde_on else None, "mondeOn": monde_on, "dc": dc or []}
+                "bg": out["monde"].get("bg_sim") if monde_on else None, "mondeOn": monde_on, "dc": dc or [],
+                "raids": self._raid_week(now)}
+
+    def _raid_week(self, now):
+        """CoA Bots 3.6.0's evening raids and level 60 runs, counts only (no name): this week's raiders of each raid by side
+        (characters.coa_world_raid_sim: guid 0 is the raid's own row, its last evening), and how many level 60 bots made
+        1, 2 or 3 simulated runs today (coa_world_sim_daily). Read every 5 min at most; None without the tables (before 3.6.0)."""
+        if not self.query or now - self.raidsim[0] < 300:
+            return self.raidsim[1]
+        out = None
+        try:
+            c = self.ctx.db["characters"]
+            today, week, sim_day = sim_days(now)
+            raids = {}
+            new = lambda m: {"map": m, "alliance": 0, "horde": 0, "last": None, "tonight": False}
+            for mapid, team, bots in self.query("SELECT map, team, COUNT(*) FROM {c}.coa_world_raid_sim WHERE guid > 0 AND week = {w} "
+                                                "GROUP BY map, team".format(c=c, w=int(week))):
+                r = raids.setdefault(int(mapid), new(int(mapid)))
+                r["horde" if int(team) == 1 else "alliance"] += int(bots)
+            for mapid, day in self.query("SELECT map, day FROM {c}.coa_world_raid_sim WHERE guid = 0".format(c=c)):
+                r = raids.setdefault(int(mapid), new(int(mapid)))
+                r["last"] = day_date(int(day))
+                r["tonight"] = int(day) == today
+            runs = {"1": 0, "2": 0, "3": 0}
+            for count, bots in self.query("SELECT runs, COUNT(*) FROM {c}.coa_world_sim_daily WHERE day = {d} GROUP BY runs".format(c=c, d=int(sim_day))):
+                if int(count) > 0:
+                    key = str(min(3, int(count)))
+                    runs[key] += int(bots)
+            for r in raids.values():
+                r["name"] = (self.dbc.text("Map", r["map"], 5) if self.dbc else "") or RAID_NAMES.get(r["map"], "")
+            out = {"raids": sorted(raids.values(), key=lambda r: r["map"], reverse=True), "runs60": runs}
+        except Exception:  # noqa: BLE001  before CoA Bots 3.6.0: no table, no card
+            out = None
+        self.raidsim = (now, out)
+        return out
 
     def _remember(self, economy):
         at, auctions = economy.get("at"), economy.get("auctions")

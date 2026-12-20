@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Evening raids and level 60 runs on the Groups tab**: a card shows this week's evening raids of CoA Bots 3.6.0 (Molten Core, Zul'Gurub) with their raiders by side and their last evening, and the simulated dungeons card says how many level 60 bots made 1, 2 or 3 runs today (3 at most a day). Counts only, read every 5 minutes; nothing shows on an older server.
 - **Evening raids in the Loot tab**: the items the evening raids of CoA Bots 3.6.0 (Molten Core, Zul'Gurub) give the bots are listed with the raid's finds, as the simulated dungeons' are with the dungeons'.
 - **Akhen City Ruins and Eye of the Storm on the PvP page**: the Battlegrounds card has a line for Akhen City Ruins (games, wins per side, killing blows, flags captured and returned, as for Warsong Gulch) and one for Eye of the Storm (flags captured). The winter versions of Warsong Gulch and Arathi Basin count in the line of the battleground they copy: until now a winter game only showed in "All". Their line says how many of its games were winter ones. Every battleground keeps its line at 0 games.
 

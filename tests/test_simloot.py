@@ -36,5 +36,49 @@ class SimulatedLoot(unittest.TestCase):
         self.assertEqual(v._simulated_loot(10_000), [])
 
 
+class RaidWeek(unittest.TestCase):
+    def make(self, answers):
+        v = vivant.Vivant.__new__(vivant.Vivant)
+        v.ctx, v.dbc, v.raidsim, v.asked = Ctx(), None, (0, None), []
+
+        def query(sql):
+            v.asked.append(sql)
+            for key, rows in answers.items():
+                if key in sql:
+                    return rows
+            return []
+        v.query = query
+        return v
+
+    def test_days_follow_the_module(self):
+        # Monday 14/12/2026 and Sunday 20/12 share a raid week; Monday 21/12 starts the next one
+        import time
+        week = lambda y, m, d: vivant.sim_days(time.mktime((y, m, d, 12, 0, 0, 0, 0, -1)))[1]
+        self.assertEqual(week(2026, 12, 14), week(2026, 12, 20))
+        self.assertEqual(week(2026, 12, 21), week(2026, 12, 20) + 1)
+        day = vivant.sim_days(time.mktime((2026, 12, 20, 21, 0, 0, 0, 0, -1)))[0]
+        self.assertEqual(vivant.day_date(day), "2026-12-20")
+
+    def test_counts_only(self):
+        now = 1_800_000_000
+        today = vivant.sim_days(now)[0]
+        v = self.make({"guid > 0": [(409, 0, 12), (409, 1, 10), (309, 0, 10)], "guid = 0": [(409, today), (309, today - 3)],
+                       "coa_world_sim_daily": [(1, 40), (2, 25), (3, 9), (4, 1)]})
+        out = v._raid_week(now)
+        self.assertTrue(all("COUNT(*)" in q or "guid = 0" in q for q in v.asked))
+        mc = [r for r in out["raids"] if r["map"] == 409][0]
+        self.assertEqual((mc["alliance"], mc["horde"], mc["tonight"], mc["name"]), (12, 10, True, "Molten Core"))
+        zg = [r for r in out["raids"] if r["map"] == 309][0]
+        self.assertEqual((zg["alliance"], zg["horde"], zg["tonight"]), (10, 0, False))
+        self.assertEqual(out["runs60"], {"1": 40, "2": 25, "3": 10})
+        self.assertNotIn("name", {k for r in out["raids"] for k in r} - {"name"})
+        self.assertIs(v._raid_week(now + 10), out)   # read again after 5 min only
+
+    def test_before_360(self):
+        v = self.make({})
+        v.query = lambda sql: (_ for _ in ()).throw(RuntimeError("no table"))
+        self.assertIsNone(v._raid_week(1_800_000_000))
+
+
 if __name__ == "__main__":
     unittest.main()
