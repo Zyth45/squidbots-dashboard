@@ -332,9 +332,10 @@ class Vivant:
                 "WHERE o.source IN ('dungeonsim', 'raidsim') AND a.username LIKE '{bots}' AND o.at > {since} AND it.Quality >= 3 AND it.Quality < {top} AND it.ItemLevel > 0 "
                 "ORDER BY o.at DESC LIMIT {keep}".format(c=db["characters"], w=db["world"], a=db["auth"], bots=getattr(self.ctx, "bot_like", "RNDBOT%"), since=int(now) - days * 86400,
                                                         top=COLLECTION, keep=int(keep) * 2))
-            for at, name, cls, level, item, entry, quality, ilvl, mapid, source in found:
+            for row in found:
+                at, name, cls, level, item, entry, quality, ilvl, mapid = row[:9]
                 map_id = int(mapid)
-                kind = "raid" if source == "raidsim" else "dungeon"
+                kind = "raid" if len(row) > 9 and row[9] == "raidsim" else "dungeon"
                 rows.append({"ts": int(at), "bot": name, "cls": int(cls), "level": int(level), "item": item, "itemId": int(entry),
                              "quality": int(quality), "ilvl": int(ilvl), "count": 1, "where": kind, "kind": kind,
                              "map": map_id, "boss": 0, "sim": True,
