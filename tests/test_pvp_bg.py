@@ -53,6 +53,8 @@ class BattlegroundTypes(unittest.TestCase):
         self.assertEqual(sorted(b), sorted(pvp_build.BG_CLES))
         self.assertEqual({k: v["parties"] for k, v in b.items()},
                          {"warsong": 2, "arathi": 1, "alterac": 0, "akhen": 1, "oeil": 0})
+        self.assertEqual({k: v["hiver"] for k, v in b.items()},
+                         {"warsong": 1, "arathi": 1, "alterac": 0, "akhen": 0, "oeil": 0})
 
     def test_zero_game_line(self):
         b = pvp_build.bilan_bg([], {}, "akhen")

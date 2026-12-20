@@ -76,6 +76,7 @@ BG_TYPES = {2: "warsong", 3: "arathi", 1: "alterac", 836: "akhen", 7: "oeil"}
 # 3 ou 2) : comptées dans la ligne du champ de bataille qu'elles copient (le module les joue comme lui, CoaSeasonalBg.h) :
 # 34 Arathi Basin (Winter) -> arathi, 35 Warsong Gulch (Winter) -> warsong (mêmes attr_1 / attr_2).
 BG_TYPES.update({34: "arathi", 35: "warsong"})
+BG_HIVER = {34, 35}   # leurs parties sont aussi comptées à part (« hiver ») dans leur ligne
 BG_CLES = list(dict.fromkeys(BG_TYPES.values()))   # une ligne par clé, dans l'ordre
 BG_OBJECTIFS = {
     "warsong": [("captures", 1), ("drapeaux_rendus", 2)],
@@ -239,7 +240,10 @@ def bilan_bg(parties, joueurs_par_bg, cle_type):
 def bilan_par_type(parties, joueurs_par_bg):
     """Une ligne par clé de BG_CLES : les parties de tous les types qui y mènent (une version d'hiver dans la ligne de
     celle qu'elle copie)."""
-    return {t: bilan_bg([g for g in parties if BG_TYPES.get(g[2]) == t], joueurs_par_bg, t) for t in BG_CLES}
+    out = {t: bilan_bg([g for g in parties if BG_TYPES.get(g[2]) == t], joueurs_par_bg, t) for t in BG_CLES}
+    for t in out:
+        out[t]["hiver"] = sum(1 for g in parties if g[2] in BG_HIVER and BG_TYPES.get(g[2]) == t)
+    return out
 
 
 def histo(durees):

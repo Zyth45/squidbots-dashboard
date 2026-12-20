@@ -64,7 +64,7 @@ const WORDS = {
     pvpPlayersTeam: "Players' team", pvpTeamNo: "Team no. ", pvpNone: "Nothing played in this window.",
     pvpCharacters: "Characters", pvpBots: "bots", pvpPlayers: "players",
     pvpBgPlayed: "BG played", pvpArenaPlayed: "Arenas played", pvpWinRate: "Win rate", pvpOthers: "Everyone else",
-    pvpPlays: "Plays", pvpFrom: "From ",
+    pvpPlays: "Plays", pvpFrom: "From ", pvpWinter: "of which {n} in winter",
     pvpTypes: { warsong: "Warsong Gulch", arathi: "Arathi Basin", alterac: "Alterac Valley", akhen: "Akhen City Ruins",
       oeil: "Eye of the Storm", tous: "All" },
     pvpObjectives: { captures: "Flags captured", drapeaux_rendus: "Flags returned", bases_attaquees: "Bases assaulted",
@@ -198,7 +198,7 @@ const WORDS = {
     pvpPlayersTeam: "Équipe de joueurs", pvpTeamNo: "Équipe n° ", pvpNone: "Rien de joué sur cette période.",
     pvpCharacters: "Personnages", pvpBots: "bots", pvpPlayers: "joueurs",
     pvpBgPlayed: "BG joués", pvpArenaPlayed: "Arènes jouées", pvpWinRate: "Taux de victoire", pvpOthers: "Tous les autres",
-    pvpPlays: "Participations", pvpFrom: "Depuis le ",
+    pvpPlays: "Participations", pvpFrom: "Depuis le ", pvpWinter: "dont {n} en hiver",
     pvpTypes: { warsong: "Goulet des Chanteguerres", arathi: "Bassin d'Arathi", alterac: "Vallée d'Alterac", akhen: "Akhen City Ruins",
       oeil: "L'Œil du cyclone", tous: "Tous" },
     pvpObjectives: { captures: "Drapeaux capturés", drapeaux_rendus: "Drapeaux rendus", bases_attaquees: "Bases attaquées",
@@ -1074,7 +1074,8 @@ function renderPvp() {
     const b = bg[key] || {}, v = b.victoires || {}, k = b.coups_fatals || {};
     const objectives = (b.objectifs || []).map(o => esc(W.pvpObjectives[o.cle] || o.cle) + " "
       + vs(o.alliance, o.horde)).join("<br>");
-    return "<tr><td>" + esc(W.pvpTypes[key]) + '</td><td class="r">' + n(b.parties) + "</td><td>"
+    const winter = b.hiver ? '<br><span class="meta">' + esc(W.pvpWinter.replace("{n}", n(b.hiver))) + "</span>" : "";
+    return "<tr><td>" + esc(W.pvpTypes[key]) + '</td><td class="r">' + n(b.parties) + winter + "</td><td>"
       + (b.parties ? sides(v.alliance || 0, v.horde || 0) + '<span class="meta">' + vs(v.alliance, v.horde) + "</span>" : "–")
       + '</td><td class="r">' + vs(k.alliance, k.horde) + '</td><td class="meta">' + (objectives || "–") + "</td></tr>";
   }).join("");

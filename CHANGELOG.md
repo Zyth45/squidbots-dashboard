@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Evening raids in the Loot tab**: the items the evening raids of CoA Bots 3.6.0 (Molten Core, Zul'Gurub) give the bots are listed with the raid's finds, as the simulated dungeons' are with the dungeons'.
-- **Akhen City Ruins and Eye of the Storm on the PvP page**: the Battlegrounds card has a line for Akhen City Ruins (games, wins per side, killing blows, flags captured and returned, as for Warsong Gulch) and one for Eye of the Storm (flags captured). The winter versions of Warsong Gulch and Arathi Basin count in the line of the battleground they copy: until now a winter game only showed in "All". Every battleground keeps its line at 0 games.
+- **Akhen City Ruins and Eye of the Storm on the PvP page**: the Battlegrounds card has a line for Akhen City Ruins (games, wins per side, killing blows, flags captured and returned, as for Warsong Gulch) and one for Eye of the Storm (flags captured). The winter versions of Warsong Gulch and Arathi Basin count in the line of the battleground they copy: until now a winter game only showed in "All". Their line says how many of its games were winter ones. Every battleground keeps its line at 0 games.
 
 ## 3.4.9 (2026-12-12, for CoA Bots 3.5.0)
 
