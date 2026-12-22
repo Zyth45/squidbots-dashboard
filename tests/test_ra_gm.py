@@ -797,6 +797,38 @@ class ItemOriginTest(unittest.TestCase):
         self.assertEqual(sheet._origins(7), {4: ("loot", 1234), 15: ("quest", 0)})
 
 
+class PvpVendorGuessTest(unittest.TestCase):
+    """A piece with no origin that only PvP vendors sell: honor or arena points, or a battleground's reputation."""
+
+    def test_honor_arena_and_reputation(self):
+        from webapp import armory
+        asked = []
+
+        class Costs:
+            def get(self, name, key, field, default=0):
+                return {(2425, 1): 2000, (2426, 2): 150}.get((key, field), default)
+
+        def query(sql):
+            asked.append(sql)
+            # Highlander's (gold, Arathor), an honor piece, an arena piece, a badge piece (ExtendedCost with neither).
+            return [("20047", "0", "509"), ("16483", "2425", "0"), ("33661", "2426", "0"), ("40000", "2500", "0")]
+        sheet = armory.Armory.__new__(armory.Armory)
+        sheet.query, sheet.world, sheet.dbc = query, "w", Costs()
+        self.assertEqual(sheet._pvp_sold({20047, 16483, 33661, 40000, 0}), {20047, 16483, 33661})
+        self.assertIn("v.item IN (16483, 20047, 33661, 40000)", asked[0])
+        self.assertEqual(sheet._pvp_sold(set()), set())
+        self.assertEqual(len(asked), 1)
+
+    def test_no_vendor_table(self):
+        from webapp import armory
+
+        def query(sql):
+            raise RuntimeError("no table")
+        sheet = armory.Armory.__new__(armory.Armory)
+        sheet.query, sheet.world, sheet.dbc = query, "w", None
+        self.assertEqual(sheet._pvp_sold({20047}), set())
+
+
 class ItemEventTest(unittest.TestCase):
     """The sheet's latest changes: coa_item_event (3.3.1), else coa_item_origin (3.3), else no block."""
     def sheet(self, tables, rows):

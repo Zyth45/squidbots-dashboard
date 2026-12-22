@@ -129,6 +129,10 @@ def _enchant_ids(text):
     return numbers[0::3]          # one id per enchantment slot
 
 
+# The battlegrounds' reputations, whose quartermasters sell their rewards for gold (Faction.dbc ids).
+BATTLEGROUND_FACTIONS = {509, 510, 729, 730, 889, 890}
+
+
 class Armory:
     def __init__(self, query, databases, names, dbc_dir, icons_dir, client_dir, web_icons=True, search_client=True,
                  bot_accounts=BOT_ACCOUNTS, gold=None):
@@ -174,6 +178,29 @@ class Armory:
         except Exception:  # noqa: BLE001  a table of another shape: the sheet shows what it knew before
             return {}
         return {_int(r[0]): (_null(r[1]) or "", _int(r[2])) for r in rows}
+
+    def _pvp_sold(self, entries):
+        """The entries among `entries` that a vendor sells for PvP: for honor or arena points (npc_vendor.ExtendedCost,
+        its ItemExtendedCost.dbc row asking honor (field 1) or arena points (field 2); marks of honor may come with
+        them), or for gold at a battleground's reputation (item_template.RequiredReputationFaction: League of Arathor,
+        Defilers, Frostwolf, Stormpike, Warsong Outriders, Silverwing Sentinels). Without ItemExtendedCost.dbc only
+        the reputation counts. set() on any error."""
+        wanted = sorted(e for e in entries if e)
+        if not wanted:
+            return set()
+        try:
+            rows = self.rows("SELECT DISTINCT v.item, v.ExtendedCost, IFNULL(it.RequiredReputationFaction, 0) "
+                             "FROM {w}.npc_vendor v LEFT JOIN {w}.item_template it ON it.entry = v.item "
+                             "WHERE v.item IN ({ids})".format(w=self.world, ids=", ".join("%d" % e for e in wanted)))
+        except Exception:  # noqa: BLE001  no vendor table: no guess
+            return set()
+        found = set()
+        for item, cost, faction in rows:
+            item, cost, faction = _int(item), _int(cost), _int(faction)
+            if faction in BATTLEGROUND_FACTIONS or (cost and (self.dbc.get("ItemExtendedCost", cost, 1)
+                                                               or self.dbc.get("ItemExtendedCost", cost, 2))):
+                found.add(item)
+        return found
 
     def _events(self, guid, keep=10):
         """The character's last `keep` equipment events, newest first, or None on a server that keeps none.
@@ -424,6 +451,14 @@ class Armory:
             gear.append(piece)
             if slot not in NOT_IN_AVERAGE and item_level:
                 levels.append(item_level)
+        # A green or better piece with no origin noted that only PvP vendors sell: "pvplikely", a guess the page says
+        # is one (CoA Bots' simulated battlegrounds put such pieces on with no note before CoA Bots 3.6.1).
+        unknown = [p for p in gear if p["origin"] == "unknown" and p["quality"] >= 2 and p.get("entry")]
+        if unknown:
+            pvp = self._pvp_sold({p["entry"] for p in unknown})
+            for piece in unknown:
+                if piece["entry"] in pvp:
+                    piece["origin"] = "pvplikely"
         sheet["gear"] = gear
         sheet["itemLevel"] = round(sum(levels) / len(levels)) if levels else 0
 
