@@ -179,6 +179,23 @@ class Armory:
             return {}
         return {_int(r[0]): (_null(r[1]) or "", _int(r[2])) for r in rows}
 
+    def _pvp_origins(self, gear, events):
+        """PvP vendors' pieces, alike before and after CoA Bots 3.6.1 (which notes an honor purchase "honor" and a gold
+        one at a battleground's reputation "vendor"): a piece or an equip event of source "vendor" whose item only PvP
+        vendors sell becomes "pvpvendor"; one with no origin (green or better) "pvplikely", a guess the page says is
+        one (the simulated battlegrounds put such pieces on with no note before 3.6.1). "honor" stays as it is."""
+        def wanted(origin, quality, entry):
+            return entry and (origin == "vendor" or (origin in ("unknown", "") and quality >= 2))
+        pieces = [(p, "origin") for p in gear if wanted(p.get("origin"), p.get("quality", 0), p.get("entry"))]
+        pieces += [(e, "source") for e in events
+                   if e.get("kind") == "equip" and wanted(e.get("source"), e.get("quality", 0), e.get("entry"))]
+        if not pieces:
+            return
+        pvp = self._pvp_sold({thing["entry"] for thing, _ in pieces})
+        for thing, key in pieces:
+            if thing["entry"] in pvp:
+                thing[key] = "pvpvendor" if thing[key] == "vendor" else "pvplikely"
+
     def _pvp_sold(self, entries):
         """The entries among `entries` that a vendor sells for PvP: for honor or arena points (npc_vendor.ExtendedCost,
         its ItemExtendedCost.dbc row asking honor (field 1) or arena points (field 2); marks of honor may come with
@@ -451,14 +468,6 @@ class Armory:
             gear.append(piece)
             if slot not in NOT_IN_AVERAGE and item_level:
                 levels.append(item_level)
-        # A green or better piece with no origin noted that only PvP vendors sell: "pvplikely", a guess the page says
-        # is one (CoA Bots' simulated battlegrounds put such pieces on with no note before CoA Bots 3.6.1).
-        unknown = [p for p in gear if p["origin"] == "unknown" and p["quality"] >= 2 and p.get("entry")]
-        if unknown:
-            pvp = self._pvp_sold({p["entry"] for p in unknown})
-            for piece in unknown:
-                if piece["entry"] in pvp:
-                    piece["origin"] = "pvplikely"
         sheet["gear"] = gear
         sheet["itemLevel"] = round(sum(levels) / len(levels)) if levels else 0
 
@@ -514,6 +523,7 @@ class Armory:
         events = self._events(guid)
         if events is not None:
             sheet["events"] = events
+        self._pvp_origins(gear, (events or {}).get("rows", []))
         self._name_givers(gear + (events or {}).get("rows", []))
         # An enchanter (CoA Bots 3.3.1): its skill, the formulas no trainer teaches that it knows, the last orders it served.
         orders_there = self._has(enchanters.ORDER_TABLE)

@@ -3,7 +3,7 @@
 ## Next (not released)
 
 - **Armory: every piece says where it came from**: a piece with no note now shows "Origin unknown" on its slot (it showed nothing there, only in its tooltip), a white or grey piece "Not tracked" (CoA Bots notes green or better only), and the evening raids' pieces "Raid loot". The note under the sheet says so.
-- **PvP vendor**: a piece with no note that only PvP vendors sell (for honor or arena points, or for gold at a battleground's reputation: Highlander's, Lorekeeper's, Scout's, Legionnaire's...) shows "PvP vendor (likely)", read from the world's vendors; its tooltip says the origin was not recorded. A piece CoA Bots 3.6.1 notes as bought for honor ("honor") shows "Honor vendor", on its slot and in Latest changes; "vendor" stays "Bought from a vendor" (gold).
+- **PvP vendor**: a piece with no note that only PvP vendors sell (for honor or arena points, or for gold at a battleground's reputation: Highlander's, Lorekeeper's, Scout's, Legionnaire's...) shows "PvP vendor (likely)", read from the world's vendors; its tooltip says the origin was not recorded. With CoA Bots 3.6.1, which notes the origin of these purchases, a piece bought for honor ("honor") or bought for gold of an item only PvP vendors sell ("vendor") shows "PvP vendor", on its slot and in Latest changes; any other vendor purchase stays "Bought from a vendor".
 
 ## 3.6.0 (2026-12-20, for CoA Bots 3.6.0)
 
