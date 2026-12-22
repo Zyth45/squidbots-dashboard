@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not released)
+
+- **Armory: every piece says where it came from**: a piece with no note now shows "Origin unknown" on its slot (it showed nothing there, only in its tooltip), a white or grey piece "Not tracked" (CoA Bots notes green or better only), and the evening raids' pieces "Raid loot". The note under the sheet says so.
+
 ## 3.6.0 (2026-12-20, for CoA Bots 3.6.0)
 
 - **Evening raids and level 60 runs on the Groups tab**: a card shows this week's evening raids of CoA Bots 3.6.0 (Molten Core, Zul'Gurub) with their raiders by side and their last evening, and the simulated dungeons card says how many level 60 bots made 1, 2 or 3 runs today (3 at most a day). Counts only, read every 5 minutes; nothing shows on an older server.

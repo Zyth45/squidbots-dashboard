@@ -19,11 +19,11 @@ const ARMORY_WORDS = {
     loading: "Loading…", failed: "The dashboard did not answer.", level: "Level",
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
-    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Acquired before tracking", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
-      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", guildbank: "Guild bank", gift: "Gift from an alt", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n, giftFrom: n => "Gift from " + n, enchantedBy: n => "Enchanted by " + n,
+    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown", untracked: "Not tracked", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
+      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", raidsim: "Raid loot", guildbank: "Guild bank", gift: "Gift from an alt", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n, giftFrom: n => "Gift from " + n, enchantedBy: n => "Enchanted by " + n,
     enchanting: "Enchanter", enchSkill: n => "Enchanting " + n, enchFormulas: "Formulas no trainer teaches", enchNoFormula: "None yet: only the trainers' formulas.",
     enchOrders: "Last orders served", enchNoOrder: "No order served yet.", enchFor: (e, item, who) => e + " on " + item + " for " + who,
-    originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; pieces worn before that show “Acquired before tracking”.",
+    originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; white and grey pieces are not tracked, and a piece with no note shows “Origin unknown”.",
     enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
     speed: n => "Speed " + n, dps: n => "(" + n + " damage per second)",
@@ -71,11 +71,11 @@ const ARMORY_WORDS = {
     loading: "Chargement…", failed: "Le dashboard n'a pas répondu.", level: "Niveau",
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
-    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Acquis avant le suivi", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
-      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", guildbank: "Banque de guilde", gift: "Don d’un autre personnage", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n, giftFrom: n => "Don de " + n, enchantedBy: n => "Enchanté par " + n,
+    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Origine inconnue", untracked: "Non suivi", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
+      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", raidsim: "Butin de raid", guildbank: "Banque de guilde", gift: "Don d’un autre personnage", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n, giftFrom: n => "Don de " + n, enchantedBy: n => "Enchanté par " + n,
     enchanting: "Enchanteur", enchSkill: n => "Enchantement " + n, enchFormulas: "Formules qu’aucun entraîneur n’enseigne", enchNoFormula: "Aucune pour l’instant : seulement celles des entraîneurs.",
     enchOrders: "Dernières commandes servies", enchNoOrder: "Aucune commande servie pour l’instant.", enchFor: (e, item, who) => e + " sur " + item + " pour " + who,
-    originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; celles portées avant disent « Acquis avant le suivi ».",
+    originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; les pièces blanches et grises ne sont pas suivies, et une pièce sans note dit « Origine inconnue ».",
     enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
     damageRange: (a, b) => "Dégâts : " + a + " - " + b, speed: n => "Vitesse " + n, dps: n => "(" + n + " dégâts par seconde)",
@@ -283,7 +283,7 @@ async function renderCharacter(name, popup) {
     return '<div class="gear-slot ' + side + (piece.enchant ? " enchanted" : "") + '" tabindex="0" data-slot="' + slot + '"><span class="gear-icon q' + piece.quality
       + (source ? " has-icon" : "") + '">' + face + (piece.enchant ? '<span class="ench-mark" title="' + esc(words.enchantedMark) + '">✦</span>' : "") + '</span><span class="gear-text"><span class="gear-name q' + piece.quality + '">'
       + esc(piece.name) + '</span><span class="meta">' + esc(label) + " · " + piece.itemLevel
-      + (piece.origin && piece.origin !== "unknown" ? ' · <span class="origin">' + esc(originWord(piece, words)) + "</span>" : "") + "</span></span></div>";
+      + (piece.origin ? ' · <span class="origin">' + esc(originWord(piece, words)) + "</span>" : "") + "</span></span></div>";
   };
   // Enchanted pieces: worn pieces with a permanent enchantment, out of the worn ones (shirt and tabard left out).
   const worn = data.gear.filter(p => p.slot !== 3 && p.slot !== 18);
@@ -437,8 +437,9 @@ function enchanterPart(part, words) {
     + '<div class="grid two"><div><h3>' + esc(words.enchFormulas) + " · " + part.rare.length + "</h3>" + formulas + "</div><div>" + orders + "</div></div></section>";
 }
 
-// Self-craft, crafted by someone, or unknown (loot, quests, purchases: not kept anywhere yet).
+// The piece's origin in words: its maker or giver named, "Not tracked" for a white or grey piece with no note.
 function originWord(piece, words) {
+  if (piece.origin === "unknown" && piece.quality < 2) return (words.origin || {}).untracked || "";
   if (piece.origin === "crafted" && piece.crafter) return words.craftedBy(piece.crafter);
   if (piece.origin === "gift" && piece.giver) return words.giftFrom(piece.giver);
   return (words.origin || {})[piece.origin] || piece.origin || "";
